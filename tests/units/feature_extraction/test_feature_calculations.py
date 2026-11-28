@@ -615,8 +615,8 @@ class FeatureCalculationTestCase(TestCase):
         self.assertAlmostEqualOnAllArrayTypes(
             kurtosis, [1, 1, 1, 2, 2], -3.333333333333333
         )
-        self.assertAlmostEqualOnAllArrayTypes(kurtosis, [1, 1, 1, 1], 0)
-        self.assertIsNanOnAllArrayTypes(kurtosis, [1, 1, 1])
+        self.assertAlmostEqualOnAllArrayTypes(kurtosis, [1.1] * 4, 0)
+        self.assertIsNanOnAllArrayTypes(kurtosis, [1] * 3)
 
     def test_root_mean_square(self):
         self.assertAlmostEqualOnAllArrayTypes(
