@@ -647,7 +647,7 @@ def mean_second_derivative_central(x):
 
     .. math::
 
-        \\frac{1}{2(n-2)} \\sum_{i=1,\\ldots, n-1}  \\frac{1}{2} (x_{i+2} - 2 \\cdot x_{i+1} + x_i)
+        \\frac{1}{2(n-2)} \\sum_{i=1,\\ldots, n-2} (x_{i+2} - 2 \\cdot x_{i+1} + x_i)
 
     :param x: the time series to calculate the feature of
     :type x: numpy.ndarray
@@ -758,7 +758,12 @@ def skewness(x):
     """
     if not isinstance(x, pd.Series):
         x = pd.Series(x)
-    return pd.Series.skew(x, skipna=False)
+    res = pd.Series.skew(x, skipna=False)
+    if np.isnan(res) and x.size >= 3 and x.var(skipna=False) == 0:
+        # pandas >= 3.1 changed the behaviour and returns nan for var == 0 and n >= 3.
+        # We want to keep the old behaviour in tsfresh.
+        return 0.0
+    return res
 
 
 @set_property("fctype", "simple")
@@ -775,7 +780,13 @@ def kurtosis(x):
     """
     if not isinstance(x, pd.Series):
         x = pd.Series(x)
-    return pd.Series.kurtosis(x)
+
+    res = pd.Series.kurtosis(x)
+    if np.isnan(res) and x.size >= 4 and x.var() == 0:
+        # pandas >= 3.1 changed the behaviour and returns nan for var == 0 and n >= 4.
+        # We want to keep the old behaviour in tsfresh.
+        return 0.0
+    return res
 
 
 @set_property("fctype", "simple")
@@ -1110,9 +1121,11 @@ def fft_coefficient(x, param):
             raise ValueError('`agg` must be "real", "imag", "angle" or "abs"')
 
     res = [
-        complex_agg(fft[config["coeff"]], config["attr"])
-        if config["coeff"] < len(fft)
-        else np.nan
+        (
+            complex_agg(fft[config["coeff"]], config["attr"])
+            if config["coeff"] < len(fft)
+            else np.nan
+        )
         for config in param
     ]
     index = [f'attr_"{config["attr"]}"__coeff_{config["coeff"]}' for config in param]
@@ -1147,7 +1160,7 @@ def fft_aggregated(x, param):
 
         :param y: the discrete distribution from which one wants to calculate the moment
         :type y: pandas.Series or np.array
-        :param moment: the moment one wants to calcalate (choose 1,2,3, ... )
+        :param moment: the moment one wants to calculate (choose 1,2,3, ... )
         :type moment: int
         :return: the moment requested
         :return type: float
@@ -1214,7 +1227,7 @@ def fft_aggregated(x, param):
             get_moment(y, 4)
             - 4 * centroid * get_moment(y, 3)
             + 6 * get_moment(y, 2) * centroid**2
-            - 3 * centroid
+            - 3 * centroid**4
         ) / get_variance(y) ** 2
 
     calculation = {
@@ -1541,7 +1554,9 @@ def change_quantiles(x, ql, qh, isabs, f_agg):
     try:
         bin_cat = pd.qcut(x, [ql, qh], labels=False)
         bin_cat_0 = bin_cat == 0
-    except ValueError:  # Occurs when ql are qh effectively equal, e.g. x is not long enough or is too categorical
+    except (
+        ValueError
+    ):  # Occurs when ql are qh effectively equal, e.g. x is not long enough or is too categorical
         return 0.0
     # We only count changes that start and end inside the corridor
     ind = (bin_cat_0 & _roll(bin_cat_0, 1))[1:]
