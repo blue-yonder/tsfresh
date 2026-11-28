@@ -759,10 +759,10 @@ def skewness(x):
     if not isinstance(x, pd.Series):
         x = pd.Series(x)
     res = pd.Series.skew(x, skipna=False)
-    if np.isnan(res) and x.size >= 3 and x.var() == 0:
+    if np.isnan(res) and x.size >= 3 and x.var(skipna=False) == 0:
         # pandas >= 3.1 changed the behaviour and returns nan for var == 0 and n >= 3.
         # We want to keep the old behaviour in tsfresh.
-        return 0
+        return 0.0
     return res
 
 
@@ -785,7 +785,7 @@ def kurtosis(x):
     if np.isnan(res) and x.size >= 4 and x.var() == 0:
         # pandas >= 3.1 changed the behaviour and returns nan for var == 0 and n >= 4.
         # We want to keep the old behaviour in tsfresh.
-        return 0
+        return 0.0
     return res
 
 
