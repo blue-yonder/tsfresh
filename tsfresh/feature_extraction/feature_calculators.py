@@ -758,7 +758,12 @@ def skewness(x):
     """
     if not isinstance(x, pd.Series):
         x = pd.Series(x)
-    return pd.Series.skew(x, skipna=False)
+    res = pd.Series.skew(x, skipna=False)
+    if np.isnan(res) and x.size >= 3 and x.var(skipna=False) == 0:
+        # pandas >= 3.1 changed the behaviour and returns nan for var == 0 and n >= 3.
+        # We want to keep the old behaviour in tsfresh.
+        return 0.0
+    return res
 
 
 @set_property("fctype", "simple")
@@ -775,7 +780,13 @@ def kurtosis(x):
     """
     if not isinstance(x, pd.Series):
         x = pd.Series(x)
-    return pd.Series.kurtosis(x)
+
+    res = pd.Series.kurtosis(x)
+    if np.isnan(res) and x.size >= 4 and x.var() == 0:
+        # pandas >= 3.1 changed the behaviour and returns nan for var == 0 and n >= 4.
+        # We want to keep the old behaviour in tsfresh.
+        return 0.0
+    return res
 
 
 @set_property("fctype", "simple")
@@ -1110,9 +1121,11 @@ def fft_coefficient(x, param):
             raise ValueError('`agg` must be "real", "imag", "angle" or "abs"')
 
     res = [
-        complex_agg(fft[config["coeff"]], config["attr"])
-        if config["coeff"] < len(fft)
-        else np.nan
+        (
+            complex_agg(fft[config["coeff"]], config["attr"])
+            if config["coeff"] < len(fft)
+            else np.nan
+        )
         for config in param
     ]
     index = [f'attr_"{config["attr"]}"__coeff_{config["coeff"]}' for config in param]
@@ -1541,7 +1554,9 @@ def change_quantiles(x, ql, qh, isabs, f_agg):
     try:
         bin_cat = pd.qcut(x, [ql, qh], labels=False)
         bin_cat_0 = bin_cat == 0
-    except ValueError:  # Occurs when ql are qh effectively equal, e.g. x is not long enough or is too categorical
+    except (
+        ValueError
+    ):  # Occurs when ql are qh effectively equal, e.g. x is not long enough or is too categorical
         return 0.0
     # We only count changes that start and end inside the corridor
     ind = (bin_cat_0 & _roll(bin_cat_0, 1))[1:]
