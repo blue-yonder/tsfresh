@@ -1,7 +1,7 @@
 """
 Module with exemplary data sets to play around with.
 
-See for eample the :ref:`quick-start-label` section on how to use them.
+See for example the :ref:`quick-start-label` section on how to use them.
 """
 
 from .driftbif_simulation import load_driftbif
