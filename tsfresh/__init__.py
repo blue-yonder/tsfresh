@@ -8,7 +8,6 @@ At the top level we export the three most important submodules of tsfresh, which
     * :mod:`~tsfresh.extract_relevant_features`
 """
 
-
 from importlib.metadata import version
 
 try:
