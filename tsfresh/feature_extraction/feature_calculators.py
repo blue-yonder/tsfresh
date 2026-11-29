@@ -1448,24 +1448,8 @@ def spkt_welch_density(x, param):
     _, pxx = welch(x, nperseg=min(len(x), max_length_per_segment))
     coeff = [config["coeff"] for config in param]
     indices = [f"coeff_{i}" for i in coeff]
-
-    if len(pxx) <= np.max(
-        coeff
-    ):  # There are fewer data points in the time series than requested coefficients
-
-        # filter coefficients that are not contained in pxx
-        reduced_coeff = [coefficient for coefficient in coeff if len(pxx) > coefficient]
-        not_calculated_coefficients = [
-            coefficient for coefficient in coeff if coefficient not in reduced_coeff
-        ]
-
-        # Fill up the rest of the requested coefficients with np.nans
-        return zip(
-            indices,
-            list(pxx[reduced_coeff]) + [np.nan] * len(not_calculated_coefficients),
-        )
-
-    return zip(indices, pxx[coeff])
+    values = [pxx[i] if i < len(pxx) else np.nan for i in coeff]
+    return zip(indices, values)
 
 
 @set_property("fctype", "combiner")
