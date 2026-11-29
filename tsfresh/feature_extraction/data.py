@@ -110,7 +110,8 @@ class PartitionedTsData(Iterable[Timeseries], Sized, TsData):
         # the rest is {index -> value} which will be turned into a
         # column with index.
         # All index will be aligned.
-        return_df = pd.DataFrame(return_df_dict, dtype=float)
+        # Results may arrive in any order, so order the columns by feature name.
+        return_df = pd.DataFrame(dict(sorted(return_df_dict.items())), dtype=float)
 
         # copy the type of the index
         return_df.index = return_df.index.astype(self.df_id_type)
