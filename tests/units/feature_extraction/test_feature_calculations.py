@@ -1065,6 +1065,15 @@ class FeatureCalculationTestCase(TestCase):
         self.assertCountEqual(list(res.index), expected_index)
         self.assertIsNaN(res["coeff_10"])
 
+    def test_spkt_welch_density_with_missing_coefficient(self):
+        x = [0.0, 1.0, 0.0, -1.0]
+        param = [{"coeff": 3}, {"coeff": 0}, {"coeff": 1}]
+        result = dict(spkt_welch_density(x, param))
+
+        self.assertIsNaN(result["coeff_3"])
+        self.assertAlmostEqual(result["coeff_0"], 0.0)
+        self.assertAlmostEqual(result["coeff_1"], 4 / 3)
+
     def test_cwt_coefficients(self):
         x = [0.1, 0.2, 0.3]
         param = [
