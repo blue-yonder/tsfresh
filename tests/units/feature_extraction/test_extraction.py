@@ -75,6 +75,23 @@ class ExtractionTestCase(DataTestCase):
             np.all(extracted_features_sts.a__count_above_mean == np.array([0, 1]))
         )
 
+    def test_feature_column_order_with_missing_kind_for_first_id(self):
+        df = pd.DataFrame(
+            {"id": [1, 1, 2, 2], "kind": ["a", "b", "a", "b"], "value": [1, 2, 3, 4]}
+        )
+        settings = {
+            "column_id": "id",
+            "column_kind": "kind",
+            "column_value": "value",
+            "kind_to_fc_parameters": {"a": {"mean": None}, "b": {"mean": None}},
+            "n_jobs": self.n_jobs,
+        }
+        expected = extract_features(df, **settings)
+        expected.loc[1, "a__mean"] = np.nan
+
+        result = extract_features(df.iloc[1:], **settings)
+        pd.testing.assert_frame_equal(result, expected)
+
     def test_extract_features_uses_only_kind_to_fc_settings(self):
         df = self.create_test_data_sample()
         extracted_features = extract_features(
