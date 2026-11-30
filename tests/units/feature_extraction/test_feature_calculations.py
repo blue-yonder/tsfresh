@@ -1051,6 +1051,17 @@ class FeatureCalculationTestCase(TestCase):
         self.assertCountEqual(list(res.index), expected_index)
         self.assertTrue(np.isnan(res["q_0.5"]))
 
+        # q = 1.0 must return 1.0 even when floating point round-down makes
+        # cumsum(|x|) / sum(|x|) end just below 1.0 (here: 0.9999999999999999)
+        x = [0.1] * 10
+        param = [{"q": 1.0}]
+        expected_index = ["q_1.0"]
+        res = index_mass_quantile(x, param)
+
+        res = pd.Series(dict(res))
+        self.assertCountEqual(list(res.index), expected_index)
+        self.assertAlmostEqual(res["q_1.0"], 1.0, places=12)
+
     def test_number_cwt_peaks(self):
         x = [1, 1, 1, 1, 1, 1, 1, 5, 1, 1, 1, 1, 1, 1, 5, 1, 1, 1, 1, 1, 1]
         self.assertEqualOnAllArrayTypes(number_cwt_peaks, x, 2, 2)

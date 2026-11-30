@@ -404,7 +404,7 @@ def agg_autocorrelation(x, param):
 
     .. math::
 
-        f_{agg} \\left( R(1), \\ldots, R(m)\\right) \\quad \\text{for} \\quad m = max(n, maxlag).
+        f_{agg} \\left( R(1), \\ldots, R(m)\\right) \\quad \\text{for} \\quad m = min(n - 1, maxlag).
 
     Here :math:`maxlag` is the second parameter passed to this function.
 
@@ -1311,7 +1311,13 @@ def index_mass_quantile(x, param):
     return [
         (
             f"q_{config['q']}",
-            (np.argmax(mass_centralized >= config["q"]) + 1) / len(x),
+            (np.argmax(mass_centralized >= config["q"]) + 1) / len(x)
+            # guard against floating point round-down: cumsum/s can end just
+            # below 1.0 (e.g. mass_centralized[-1] == 0.9999999999999999), which
+            # would make the comparison all-False for q == 1.0. The last index
+            # consumes all remaining mass, so the correct answer is 1.0.
+            if mass_centralized[-1] >= config["q"]
+            else 1.0,
         )
         for config in param
     ]
@@ -1885,6 +1891,12 @@ def permutation_entropy(x, tau, dimension):
     Three steps are needed for this:
 
     1. chunk the data into sub-windows of length D starting every tau.
+       Note that tau shifts the *start positions* of the windows; the
+       elements within each window are always consecutive (stride 1). This
+       differs from the embedding-delay convention used in the reference
+       below, where a window consists of the elements
+       ``x[s], x[s + tau], ..., x[s + (D-1) * tau]``. The two definitions
+       only coincide for tau = 1.
        Following the example from the reference, a vector
 
         x = [4, 7, 9, 10, 6, 11, 3
@@ -2323,7 +2335,7 @@ def linear_trend_timewise(x, param):
 @set_property("fctype", "simple")
 def count_above(x, t):
     """
-    Returns the percentage of values in x that are higher than t
+    Returns the percentage of values in x that are higher than or equal to t
 
     :param x: the time series to calculate the feature of
     :type x: pandas.Series
@@ -2339,7 +2351,7 @@ def count_above(x, t):
 @set_property("fctype", "simple")
 def count_below(x, t):
     """
-    Returns the percentage of values in x that are lower than t
+    Returns the percentage of values in x that are lower than or equal to t
 
     :param x: the time series to calculate the feature of
     :type x: pandas.Series
