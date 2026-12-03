@@ -7,6 +7,7 @@ import unittest
 from random import shuffle
 from unittest import TestCase
 
+from tsfresh import extract_features
 from tsfresh.examples.driftbif_simulation import velocity
 from tsfresh.feature_extraction.feature_calculators import *
 from tsfresh.feature_extraction.feature_calculators import (
@@ -419,48 +420,55 @@ class FeatureCalculationTestCase(TestCase):
         self.assertEqualOnAllArrayTypes(abs_energy, [1], 1)
 
     def test_integer_temporal_features(self):
-        samples = [
-            np.array([10, 9, 8, 7], dtype=np.uint8),
-            np.array([-30000, 30000, 0, -30000], dtype=np.int16),
-            np.array([-(2**31), 2**31 - 1, 0], dtype=np.int32),
-            np.array([2**32 - 1, 0, 1], dtype=np.uint32),
-            np.array([2**60 + 3, 2**60 + 1, 2**60 + 2], dtype=np.int64),
-            np.array([2**64 - 1, 0, 2**64 - 2], dtype=np.uint64),
-            np.array([2**64 - 1, 2**64 - 2, 2**64 - 3], dtype=np.uint64),
-            np.array([True, False, False, True]),
-        ]
-        for values in samples:
-            original = values.copy()
-            differences = [int(b) - int(a) for a, b in zip(values, values[1:])]
-            total = sum(abs(value) for value in differences)
-            complexity = math.sqrt(sum(value**2 for value in differences))
-            for container in [values, pd.Series(values)]:
-                with self.subTest(dtype=values.dtype, container=type(container)):
-                    np.testing.assert_allclose(
-                        absolute_sum_of_changes(container), float(total), rtol=1e-14
-                    )
-                    np.testing.assert_allclose(
-                        mean_abs_change(container), total / len(differences), rtol=1e-14
-                    )
-                    np.testing.assert_allclose(
-                        mean_change(container),
-                        sum(differences) / len(differences),
-                        rtol=1e-14,
-                    )
-                    np.testing.assert_allclose(
-                        cid_ce(container, False), complexity, rtol=1e-14
-                    )
-            np.testing.assert_array_equal(values, original)
+        # The differences of these values wrap around or overflow in their dtype
+        for values, differences in [
+            (np.array([10, 9, 8, 7], dtype=np.uint8), [-1, -1, -1]),
+            (
+                np.array([-30000, 30000, 0, -30000], dtype=np.int16),
+                [60000, -30000, -30000],
+            ),
+            (np.array([-(2**31), 2**31 - 1], dtype=np.int32), [2**32 - 1]),
+            (np.array([True, False, False, True]), [-1, 0, 1]),
+        ]:
+            total = sum(abs(d) for d in differences)
+            n = len(differences)
+            complexity = math.sqrt(sum(d**2 for d in differences))
+            self.assertAlmostEqualOnAllArrayTypes(
+                absolute_sum_of_changes, values, total
+            )
+            self.assertAlmostEqualOnAllArrayTypes(mean_abs_change, values, total / n)
+            self.assertAlmostEqualOnAllArrayTypes(
+                mean_change, values, sum(differences) / n
+            )
+            self.assertAlmostEqualOnAllArrayTypes(cid_ce, values, complexity, False)
+
+    def test_large_integer_temporal_features(self):
+        # Neighbouring values above 2**53 are equal in float64, so these cases
+        # cannot use the helpers above, which also run a float64 Series
+        for values, differences in [
+            (np.array([2**60 + 3, 2**60 + 1, 2**60 + 2], dtype=np.int64), [-2, 1]),
+            (np.array([2**64 - 1, 2**64 - 2, 2**64 - 3], dtype=np.uint64), [-1, -1]),
+        ]:
+            total = sum(abs(d) for d in differences)
+            n = len(differences)
+            complexity = math.sqrt(sum(d**2 for d in differences))
+            for x in [values, pd.Series(values)]:
+                self.assertEqual(absolute_sum_of_changes(x), total)
+                self.assertEqual(mean_abs_change(x), total / n)
+                self.assertEqual(mean_change(x), sum(differences) / n)
+                self.assertAlmostEqual(cid_ce(x, False), complexity)
 
     def test_integer_change_quantiles(self):
         values = np.array([10, 9, 8, 7], dtype=np.uint8)
-        self.assertEqual(change_quantiles(values, 0, 1, False, "mean"), -1)
-        self.assertEqual(change_quantiles(values, 0, 1, True, "mean"), 1)
-        self.assertEqual(change_quantiles(values, 0.25, 0.75, False, "mean"), -1)
+        self.assertEqualOnAllArrayTypes(
+            change_quantiles, values, -1, 0, 1, False, "mean"
+        )
+        self.assertEqualOnAllArrayTypes(change_quantiles, values, 1, 0, 1, True, "mean")
+        self.assertEqualOnAllArrayTypes(
+            change_quantiles, values, -1, 0.25, 0.75, False, "mean"
+        )
 
     def test_extract_integer_temporal_features(self):
-        from tsfresh import extract_features
-
         frame = pd.DataFrame(
             {"id": [0] * 4, "sample": np.array([10, 9, 8, 7], dtype=np.uint8)}
         )

@@ -99,6 +99,26 @@ def _roll(a, shift):
     return np.concatenate([a[-idx:], a[:-idx]])
 
 
+def _promote_integer_input(x):
+    """
+    Convert integer and boolean input to a type in which arithmetic cannot overflow.
+
+    Other input is returned unchanged; lists become arrays.
+    """
+    if not isinstance(x, (np.ndarray, pd.Series)):
+        x = np.asarray(x)
+    if x.dtype.kind not in "biu":
+        return x
+    # Within this range, values and pairwise differences are exactly represented
+    # by float64. Use Python integers only for the wider int64/uint64 range.
+    use_object = (
+        x.size
+        and x.dtype.itemsize >= 8
+        and (int(x.min()) < -(2**52) or int(x.max()) > 2**52)
+    )
+    return np.asarray(x).astype(object if use_object else np.float64)
+
+
 def _get_length_sequences_where(x):
     """
     This method calculates the length of all sub-sequences where the array x is either True or 1.
@@ -132,10 +152,8 @@ def _get_differences(x):
     """Compute signed differences without integer overflow or lost low bits."""
     x = np.asarray(x)
     if x.dtype.kind in "biu":
-        if x.dtype.itemsize >= 8:
-            # Subtract before converting so adjacent large integers stay distinct.
-            return np.diff(x.astype(object)).astype(np.float64)
-        x = x.astype(np.float64)
+        # Subtract exactly, then store the differences as float64
+        return np.diff(_promote_integer_input(x)).astype(np.float64)
     return np.diff(x)
 
 
@@ -647,9 +665,7 @@ def mean_change(x):
     :return: the value of this feature
     :return type: float
     """
-    x = np.asarray(x)
-    if len(x) > 1 and x.dtype.kind in "biu":
-        return (int(x[-1]) - int(x[0])) / (len(x) - 1)
+    x = _promote_integer_input(np.asarray(x))
     return (x[-1] - x[0]) / (len(x) - 1) if len(x) > 1 else np.nan
 
 
