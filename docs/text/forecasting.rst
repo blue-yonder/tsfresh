@@ -180,9 +180,13 @@ You will end up with features generated for each one of the parts above, which y
 | (2,9)    |          221.0 |                         1.0 | ... |
 +----------+----------------+-----------------------------+-----+
 
-The features for example for id ``(1,3)`` are extracted using the data of ``id=1`` up to and including ``t=3`` (so ``t=1``, ``t=2`` and ``t=3``).
+The features for window ``(1,3)`` use observations from ``id=1`` up to and including ``t=3``.
+Predicting ``y=7`` at ``t=3`` from features of ``y`` in this window would use the target itself as input.
+For a one-step-ahead forecast of ``y``, pair the features with the next observation from the same series, ``y=8`` at ``t=4``.
 
-If you want to train a model for a forecasting, `tsfresh` also offers the function :func:`tsfresh.utilities.dataframe_functions.make_forecasting_frame`, which will help you match the target vector properly.
+For a single series in time order, :func:`tsfresh.utilities.dataframe_functions.make_forecasting_frame` can pair windows and targets for you.
+With ``rolling_direction=1``, each returned window ends just before its target observation.
+The window ID includes the target time, and the target vector is indexed by that same ID.
 This process is visualized in the following figure.
 It shows how the purple, rolled sub-timeseries are used as base for the construction of the feature matrix *X*
 (if *f* is the `extract_features` function).
@@ -200,9 +204,9 @@ Parameters and Implementation Notes
 The above example demonstrates the overall rolling mechanism, which creates new time series.
 Now, we discuss the naming convention for the new time series.
 
-For identifying every subsequence, `tsfresh` uses the time stamp of the point that will be predicted together with the old identifier as "id".
-For positive rolling, this `timeshift` is the last time stamp in the subsequence.
-For negative rolling, it is the first one, for example the above dataframe rolled in negative direction gives us:
+When you pass ``column_sort``, ``roll_time_series`` identifies each window by the original ID and a sort value from the window.
+For positive rolling, it uses the last sort value in the window. For negative rolling, it uses the first.
+In the example below, negative rolling gives window ``(1,3)`` the observations at ``t=3`` and ``t=4``.
 
 +-------+------+----+----+
 | id    | time |  x |  y |
@@ -233,8 +237,6 @@ For negative rolling, it is the first one, for example the above dataframe rolle
 +-------+------+----+----+
 | (2,9) |    9 | 11 | 13 |
 +-------+------+----+----+
-
-which you could use to predict the current value using the future time series values (if that makes sense in your case).
 
 Choosing a non-default `max_timeshift` or `min_timeshift` would make the extracted sub-time-series smaller or even remove them completely (e.g. with `min_timeshift = 1` the ``(1,1)`` (i.e. ``id=1,timeshift=1``) of the positive rolling case would disappear).
 Using a ``rolling_direction`` with a larger absolute value (e.g. -2 or 2) will skip some of the windows (in this case, every second).

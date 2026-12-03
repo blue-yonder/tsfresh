@@ -110,7 +110,8 @@ class PartitionedTsData(Iterable[Timeseries], Sized, TsData):
         # the rest is {index -> value} which will be turned into a
         # column with index.
         # All index will be aligned.
-        return_df = pd.DataFrame(return_df_dict, dtype=float)
+        # Results may arrive in any order, so order the columns by feature name.
+        return_df = pd.DataFrame(dict(sorted(return_df_dict.items())), dtype=float)
 
         # copy the type of the index
         return_df.index = return_df.index.astype(self.df_id_type)
@@ -214,7 +215,7 @@ class WideTsFrameAdapter(PartitionedTsData):
             _check_nan(df, column_sort)
 
         self.column_sort = column_sort
-        self.df_grouped = df.groupby(column_id)
+        self.df_grouped = df.groupby(column_id, observed=True)
 
         super().__init__(df, column_id)
 
@@ -319,12 +320,12 @@ class TsDictAdapter(PartitionedTsData):
                 _check_nan(df, column_sort)
 
             self.grouped_dict = {
-                key: df.sort_values([column_sort]).groupby(column_id)
+                key: df.sort_values([column_sort]).groupby(column_id, observed=True)
                 for key, df in ts_dict.items()
             }
         else:
             self.grouped_dict = {
-                key: df.groupby(column_id) for key, df in ts_dict.items()
+                key: df.groupby(column_id, observed=True) for key, df in ts_dict.items()
             }
 
         super().__init__(df, column_id)

@@ -5,6 +5,7 @@
 Utility functions for handling the DataFrame conversions to the internal normalized format
 (see ``normalize_input_to_internal_representation``) or on how to handle ``NaN`` and ``inf`` in the DataFrames.
 """
+
 import warnings
 
 import numpy as np
@@ -46,6 +47,13 @@ def check_for_nans_in_columns(df, columns=None):
         )
 
 
+def _convert_columns_to_float64(df_impute):
+    """Widen feature columns in place so imputation preserves float64 replacements."""
+    for column, dtype in df_impute.dtypes.items():
+        if dtype != np.float64:
+            df_impute[column] = df_impute[column].astype(np.float64)
+
+
 def impute(df_impute):
     """
     Columnwise replaces all ``NaNs`` and ``infs`` from the DataFrame `df_impute` with average/extreme values from
@@ -72,8 +80,6 @@ def impute(df_impute):
     col_to_max, col_to_min, col_to_median = get_range_values_per_column(df_impute)
     df_impute = impute_dataframe_range(df_impute, col_to_max, col_to_min, col_to_median)
 
-    # Ensure a type of "np.float64"
-    df_impute.astype(np.float64, copy=False)
     return df_impute
 
 
@@ -91,11 +97,11 @@ def impute_dataframe_zero(df_impute):
     if len(df_impute) == 0:
         return df_impute
 
+    _convert_columns_to_float64(df_impute)
+
     df_impute.replace([np.inf, -np.inf], 0, inplace=True)
     df_impute.fillna(0, inplace=True)
 
-    # Ensure a type of "np.float64"
-    df_impute.astype(np.float64, copy=False)
     return df_impute
 
 
@@ -158,6 +164,9 @@ def impute_dataframe_range(df_impute, col_to_max, col_to_min, col_to_median):
             "to replace"
         )
 
+    # Widen before replacement so finite float64 values are not narrowed or rejected.
+    _convert_columns_to_float64(df_impute)
+
     # Make the replacement dataframes as large as the real one
     col_to_max = pd.DataFrame([col_to_max] * len(df_impute), index=df_impute.index)
     col_to_min = pd.DataFrame([col_to_min] * len(df_impute), index=df_impute.index)
@@ -169,7 +178,6 @@ def impute_dataframe_range(df_impute, col_to_max, col_to_min, col_to_median):
     df_impute.where(df_impute.values != -np.inf, other=col_to_min, inplace=True)
     df_impute.where(~np.isnan(df_impute.values), other=col_to_median, inplace=True)
 
-    df_impute.astype(np.float64, copy=False)
     return df_impute
 
 
@@ -401,7 +409,7 @@ def roll_time_series(
 
      * This method will create new IDs!
      * The sign of rolling defines the direction of time rolling, a positive value means we are shifting
-       the cut-out window foreward in time. The name of each new sub time series is given by the last time point.
+       the cut-out window forward in time. The name of each new sub time series is given by the last time point.
        This means, the time series named `([id=]4,[timeshift=]5)` with a `max_timeshift` of 3 includes the data
        of the times 3, 4 and 5.
        A negative rolling direction means, you go in negative time direction over your data.
