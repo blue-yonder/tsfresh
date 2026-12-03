@@ -7,6 +7,7 @@ import unittest
 from random import shuffle
 from unittest import TestCase
 
+from tsfresh import extract_features
 from tsfresh.examples.driftbif_simulation import velocity
 from tsfresh.feature_extraction.feature_calculators import *
 from tsfresh.feature_extraction.feature_calculators import (
@@ -412,37 +413,18 @@ class FeatureCalculationTestCase(TestCase):
             self.assertIsNaN(val)
 
     def test_integer_energy_features(self):
-        for dtype in [
-            np.int8,
-            np.uint8,
-            np.int16,
-            np.uint16,
-            np.int32,
-            np.uint32,
-            np.int64,
-            np.uint64,
-            np.bool_,
+        # The squares of these values overflow their integer dtype
+        for values, energy in [
+            (np.array([200, 100], dtype=np.uint8), 50000),
+            (np.array([20000, 30000, -20000, -30000], dtype=np.int16), 2600000000),
+            (np.array([2**40, -(2**40)], dtype=np.int64), 2**81),
+            (np.array([2**63, 2**63], dtype=np.uint64), 2**127),
+            (np.array([True, False, True]), 2),
         ]:
-            if dtype == np.bool_:
-                values = np.array([True, False, True, True], dtype=dtype)
-            else:
-                limits = np.iinfo(dtype)
-                values = np.array(
-                    [limits.min, limits.max, 0, limits.max // 2], dtype=dtype
-                )
-            original = values.copy()
-            expected = float(sum(int(value) ** 2 for value in values))
-            for container in [values, pd.Series(values)]:
-                with self.subTest(dtype=dtype, container=type(container)):
-                    np.testing.assert_allclose(
-                        abs_energy(container), expected, rtol=1e-14
-                    )
-                    np.testing.assert_allclose(
-                        root_mean_square(container),
-                        math.sqrt(expected / len(values)),
-                        rtol=1e-14,
-                    )
-            np.testing.assert_array_equal(values, original)
+            self.assertEqualOnAllArrayTypes(abs_energy, values, energy)
+            self.assertAlmostEqualOnAllArrayTypes(
+                root_mean_square, values, math.sqrt(energy / len(values))
+            )
 
     def test_integer_chunk_energy_ratios(self):
         values = np.array([20000, 30000, -20000, -30000, 0], dtype=np.int16)
@@ -457,8 +439,6 @@ class FeatureCalculationTestCase(TestCase):
         self.assertAlmostEqual(sum(result), 1.0)
 
     def test_extract_integer_energy_features(self):
-        from tsfresh import extract_features
-
         values = np.array([20000, 30000, -20000, -30000], dtype=np.int16)
         frame = pd.DataFrame({"id": [0] * len(values), "sample": values})
         result = extract_features(

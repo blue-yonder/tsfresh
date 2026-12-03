@@ -100,12 +100,23 @@ def _roll(a, shift):
 
 
 def _promote_integer_input(x):
-    """Avoid integer overflow before arithmetic, preserving floating input dtypes."""
+    """
+    Convert integer and boolean input to a type in which arithmetic cannot overflow.
+
+    Other input is returned unchanged; lists become arrays.
+    """
     if not isinstance(x, (np.ndarray, pd.Series)):
         x = np.asarray(x)
-    if x.dtype.kind in "biu":
-        x = x.astype(np.float64)
-    return x
+    if x.dtype.kind not in "biu":
+        return x
+    # Within this range, values and pairwise differences are exactly represented
+    # by float64. Use Python integers only for the wider int64/uint64 range.
+    use_object = (
+        x.size
+        and x.dtype.itemsize >= 8
+        and (int(x.min()) < -(2**52) or int(x.max()) > 2**52)
+    )
+    return np.asarray(x).astype(object if use_object else np.float64)
 
 
 def _get_length_sequences_where(x):
