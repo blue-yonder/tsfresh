@@ -1580,6 +1580,9 @@ class FeatureCalculationTestCase(TestCase):
         self.assertRaises(
             ValueError, approximate_entropy, x=[12, 13, 15, 16, 17] * 10, m=2, r=-0.5
         )
+        # non-finite input cannot be matched against a tolerance
+        ts = [1, -1, 1, np.nan, 1, -1]
+        self.assertIsNanOnAllArrayTypes(approximate_entropy, ts, m=2, r=0.2)
 
     def test_absolute_maximum(self):
         self.assertEqualOnAllArrayTypes(absolute_maximum, [-5, 0, 1], 5)
