@@ -75,6 +75,23 @@ class ExtractionTestCase(DataTestCase):
             np.all(extracted_features_sts.a__count_above_mean == np.array([0, 1]))
         )
 
+    def test_feature_column_order_with_missing_kind_for_first_id(self):
+        df = pd.DataFrame(
+            {"id": [1, 1, 2, 2], "kind": ["a", "b", "a", "b"], "value": [1, 2, 3, 4]}
+        )
+        settings = {
+            "column_id": "id",
+            "column_kind": "kind",
+            "column_value": "value",
+            "kind_to_fc_parameters": {"a": {"mean": None}, "b": {"mean": None}},
+            "n_jobs": self.n_jobs,
+        }
+        expected = extract_features(df, **settings)
+        expected.loc[1, "a__mean"] = np.nan
+
+        result = extract_features(df.iloc[1:], **settings)
+        pd.testing.assert_frame_equal(result, expected)
+
     def test_extract_features_uses_only_kind_to_fc_settings(self):
         df = self.create_test_data_sample()
         extracted_features = extract_features(
@@ -87,6 +104,27 @@ class ExtractionTestCase(DataTestCase):
             kind_to_fc_parameters={"a": {"maximum": None, "minimum": None}},
         )
         assert len(extracted_features) == 2
+
+    def test_extract_mean_n_absolute_max_length_boundary(self):
+        df = pd.DataFrame(
+            {
+                "id": [1] * 3 + [2] * 4 + [3] * 2,
+                "sort": list(range(3)) + list(range(4)) + list(range(2)),
+                "value": [-2.0, 3.0, -4.0, -1.0, -5.0, 4.0, 10.0, 12.0, 3.0],
+            }
+        )
+        features = extract_features(
+            df,
+            column_id="id",
+            column_sort="sort",
+            n_jobs=0,
+            disable_progressbar=True,
+            default_fc_parameters={"mean_n_absolute_max": [{"number_of_maxima": 3}]},
+        )
+        feature = features["value__mean_n_absolute_max__number_of_maxima_3"]
+        self.assertAlmostEqual(feature.loc[1], 3.0)
+        self.assertAlmostEqual(feature.loc[2], 19.0 / 3)
+        self.assertTrue(np.isnan(feature.loc[3]))
 
     def test_extract_features_for_one_time_series(self):
         # todo: implement more methods and test more aspects
