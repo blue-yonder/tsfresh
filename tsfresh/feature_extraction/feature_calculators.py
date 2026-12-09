@@ -2250,7 +2250,7 @@ def energy_ratio_by_chunks(x, param):
     for parameter_combination in param:
         num_segments = parameter_combination["num_segments"]
         segment_focus = parameter_combination["segment_focus"]
-        assert segment_focus < num_segments
+        assert 0 <= segment_focus < num_segments
         assert num_segments > 0
 
         if full_series_energy == 0:

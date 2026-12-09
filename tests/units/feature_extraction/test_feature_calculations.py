@@ -1815,6 +1815,13 @@ class FeatureCalculationTestCase(TestCase):
         self.assertIsNaN(output[1][1])
         self.assertIsNaN(output[2][1])
 
+        # A negative segment_focus must not silently wrap around to the
+        # last segment (segment numbers start at zero).
+        x = pd.Series(range(10), index=range(10))
+        param = [{"num_segments": 3, "segment_focus": -1}]
+        with self.assertRaises(AssertionError):
+            energy_ratio_by_chunks(x=x, param=param)
+
     def test_linear_trend_timewise_hours(self):
         """Test linear_trend_timewise function with hour intervals."""
         x = pd.Series(
