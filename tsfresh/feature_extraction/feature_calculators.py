@@ -1448,7 +1448,7 @@ def spkt_welch_density(x, param):
     _, pxx = welch(x, nperseg=min(len(x), max_length_per_segment))
     coeff = [config["coeff"] for config in param]
     indices = [f"coeff_{i}" for i in coeff]
-    values = [pxx[i] if i < len(pxx) else np.nan for i in coeff]
+    values = [pxx[i] if 0 <= i < len(pxx) else np.nan for i in coeff]
     return zip(indices, values)
 
 
