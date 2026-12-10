@@ -1710,6 +1710,11 @@ class FeatureCalculationTestCase(TestCase):
             [0.5, 2, 5],
         )
 
+    def test_agg_linear_trend_median_on_numpy_array(self):
+        param = [{"attr": "slope", "chunk_len": 3, "f_agg": "median"}]
+        res = dict(agg_linear_trend(np.arange(9.0), param))
+        self.assertAlmostEqual(res['attr_"slope"__chunk_len_3__f_agg_"median"'], 3.0)
+
     def test_agg_linear_trend(self):
         x = pd.Series(range(9), index=range(9))
         param = [
