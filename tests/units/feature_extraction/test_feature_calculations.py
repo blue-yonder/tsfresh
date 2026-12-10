@@ -1148,6 +1148,11 @@ class FeatureCalculationTestCase(TestCase):
         self.assertAlmostEqual(res["coeff_2__k_2"], -2, places=2)
         self.assertTrue(np.isnan(res["coeff_3__k_2"]))
 
+    def test_ar_coefficient_unfittable_series_returns_nan_for_every_coeff(self):
+        param = [{"k": 10, "coeff": coeff} for coeff in range(11)]
+        res = dict(ar_coefficient([1, 2, 3, 5, 4], param))
+        self.assertTrue(np.isnan(res["coeff_10__k_10"]))
+
     def test_time_reversal_asymmetry_statistic(self):
         x = [1] * 10
         self.assertAlmostEqualOnAllArrayTypes(
