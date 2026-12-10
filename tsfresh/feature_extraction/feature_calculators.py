@@ -187,6 +187,8 @@ def _aggregate_on_chunks(x, f_agg, chunk_len):
     :return: A list of the aggregation function over the chunks
     :return type: list
     """
+    if not hasattr(x, f_agg):
+        x = pd.Series(x)
     return [
         getattr(x[i * chunk_len : (i + 1) * chunk_len], f_agg)()
         for i in range(int(np.ceil(len(x) / chunk_len)))
