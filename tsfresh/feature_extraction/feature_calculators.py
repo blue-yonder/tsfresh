@@ -1490,7 +1490,7 @@ def ar_coefficient(x, param):
                 calculated_ar = AutoReg(x_as_list, lags=k, trend="c")
                 calculated_ar_params[k] = calculated_ar.fit().params
             except (ZeroDivisionError, LinAlgError, ValueError):
-                calculated_ar_params[k] = [np.nan] * k
+                calculated_ar_params[k] = [np.nan] * (k + 1)
 
         mod = calculated_ar_params[k]
         if p <= k:
