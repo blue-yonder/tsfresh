@@ -1723,9 +1723,11 @@ def sample_entropy(x):
         x
     )  # 0.2 is a common value for r, according to wikipedia...
 
-    # Split time series and save all templates of length m
+    # Split time series and save the templates of length m
     # Basically we turn [1, 2, 3, 4] into [1, 2], [2, 3], [3, 4]
-    xm = _into_subchunks(x, m)
+    # As in [2], only the first N - m templates are used, so that the matches of
+    # length m and m + 1 are counted over the same template starts.
+    xm = _into_subchunks(x, m)[:-1]
 
     # Now calculate the maximum distance between each of those pairs
     #   np.abs(xmi - xm).max(axis=1)
@@ -1750,7 +1752,7 @@ def sample_entropy(x):
     )
 
     # Return SampEn
-    return -np.log(A / B)
+    return np.log(B / A)
 
 
 @set_property("fctype", "simple")

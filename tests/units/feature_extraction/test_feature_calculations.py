@@ -1328,25 +1328,28 @@ class FeatureCalculationTestCase(TestCase):
             7,
             8,
         ]
-        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 2.38262780)
-        # This is not very complex, so it gives a small value
+        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 2.36712361)
+        # A constant series is perfectly regular, so its entropy is 0
         ts = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
-        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0.25131442)
-        # however adding a 2 increases complexity
+        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0)
+        # however adding a 2 increases complexity. Only exact matches count
+        # (tolerance 0.06). Of the first N - m = 8 templates of length 2, six are
+        # [1, 1], so B = 6 * 5 = 30 and of the 8 templates of length 3, five are
+        # [1, 1, 1], so A = 5 * 4 = 20, giving -log(20 / 30) = log(1.5)
         ts = [1, 1, 2, 1, 1, 1, 1, 1, 1, 1]
-        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0.74193734)
+        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, np.log(1.5))
         # and it does not matter where
         ts = [1, 1, 1, 2, 1, 1, 1, 1, 1, 1]
-        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0.74193734)
-        # negative numbers also work
+        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, np.log(1.5))
+        # negative numbers also work, and a periodic series is regular
         ts = [1, -1, 1, -1, 1, -1]
-        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0.69314718)
+        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0)
         # nan gives nan
         ts = [1, -1, 1, np.nan, 1, -1]
         self.assertIsNanOnAllArrayTypes(sample_entropy, ts)
-        # this is not a very "random" list, so it should give a small entropy
+        # a ramp matches the same template pairs at lengths m and m + 1
         ts = list(range(1000))
-        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0.0010314596066622707)
+        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0)
 
     def test_autocorrelation(self):
         self.assertAlmostEqualOnAllArrayTypes(
