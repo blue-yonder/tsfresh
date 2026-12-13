@@ -2036,6 +2036,22 @@ class FeatureCalculationTestCase(TestCase):
         self.assertAlmostEqual(benford_correlation(list_with_nan), 0.10357511)
         self.assertIsNaN(benford_correlation(equal_list))
 
+    def test_benford_correlation_signed_minimum(self):
+        """The magnitude of the minimum signed integer cannot fit its dtype."""
+        values = np.array([-32768, 22, 42, 23], dtype=np.int16)
+        self.assertAlmostEqual(
+            benford_correlation(values), benford_correlation([3, 2, 4, 2])
+        )
+
+    def test_benford_correlation_large_integers(self):
+        """Rounding to float must not change the first digit from 9 to 1."""
+        for dtype in (np.int64, np.uint64):
+            with self.subTest(dtype=dtype):
+                values = np.array([10**18 - 1, 12, 18, 41], dtype=dtype)
+                self.assertAlmostEqual(
+                    benford_correlation(values), benford_correlation([9, 1, 1, 4])
+                )
+
     def test_query_similarity_count(self):
         np.random.seed(42)
         query = np.random.uniform(size=10)
