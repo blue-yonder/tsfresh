@@ -419,11 +419,10 @@ def agg_autocorrelation(x, param):
     """
     # if the time series is longer than the following threshold, we use fft to calculate the acf
     THRESHOLD_TO_USE_FFT = 1250
-    var = np.var(x)
     n = len(x)
     max_maxlag = max([config["maxlag"] for config in param])
 
-    if np.abs(var) < 10**-10 or n == 1:
+    if n == 1 or np.max(x) == np.min(x):
         a = [0] * len(x)
     else:
         a = acf(x, adjusted=True, fft=n > THRESHOLD_TO_USE_FFT, nlags=max_maxlag)[1:]
@@ -1941,7 +1940,10 @@ def autocorrelation(x, lag):
     # based on the index, which corresponds to squaring the series.
     if isinstance(x, pd.Series):
         x = x.values
-    if len(x) < lag:
+    if len(x) < lag or len(x) == 0:
+        return np.nan
+    # A constant series has no variance and no autocorrelation
+    if np.max(x) == np.min(x):
         return np.nan
     # Slice the relevant subseries based on the lag
     y1 = x[: (len(x) - lag)]
@@ -1952,8 +1954,6 @@ def autocorrelation(x, lag):
     sum_product = np.sum((y1 - x_mean) * (y2 - x_mean))
     # Return the normalized unbiased covariance
     v = np.var(x)
-    if np.isclose(v, 0):
-        return np.nan
 
     return sum_product / ((len(x) - lag) * v)
 

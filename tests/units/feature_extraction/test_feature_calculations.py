@@ -265,6 +265,21 @@ class FeatureCalculationTestCase(TestCase):
         res = dict(agg_autocorrelation(x, param=param))['f_agg_"median"__maxlag_10']
         self.assertAlmostEqual(res, expected_res, places=4)
 
+    def test_agg_autocorrelation_is_invariant_to_the_scale_of_the_series(self):
+        param = [{"f_agg": "mean", "maxlag": 10}]
+        key = 'f_agg_"mean"__maxlag_10'
+        np.random.seed(42)
+        x = np.cumsum(np.random.normal(size=200))
+        expected_res = dict(agg_autocorrelation(x, param=param))[key]
+        self.assertGreater(expected_res, 0.1)
+        res = dict(agg_autocorrelation(x * 1e-6, param=param))[key]
+        self.assertAlmostEqual(res, expected_res, places=4)
+
+        # a constant series still gives 0, also if its variance is not exactly 0
+        for value in [0.1, 1e6 + 0.1, 1e-9]:
+            res = dict(agg_autocorrelation(np.full(100, value), param=param))[key]
+            self.assertEqual(res, 0)
+
     def test_agg_autocorrelation_returns_max_lag_does_not_affect_other_results(self):
 
         param = [{"f_agg": "mean", "maxlag": 1}, {"f_agg": "mean", "maxlag": 10}]
@@ -1366,6 +1381,17 @@ class FeatureCalculationTestCase(TestCase):
         self.assertIsNanOnAllArrayTypes(autocorrelation, [], 0)
         # time series with length 1 has no variance, therefore no result for autocorrelation at lag 0
         self.assertIsNanOnAllArrayTypes(autocorrelation, [1], 0)
+
+    def test_autocorrelation_is_invariant_to_the_scale_of_the_series(self):
+        np.random.seed(42)
+        x = np.cumsum(np.random.normal(size=200))
+        expected_res = autocorrelation(x, 1)
+        self.assertGreater(expected_res, 0.1)
+        self.assertAlmostEqual(autocorrelation(x * 1e-6, 1), expected_res, places=4)
+
+        # a constant series still gives NaN, also if its variance is not exactly 0
+        for value in [0.1, 1e6 + 0.1, 1e-9]:
+            self.assertTrue(np.isnan(autocorrelation(np.full(100, value), 1)))
 
     def test_quantile(self):
         self.assertAlmostEqualOnAllArrayTypes(
