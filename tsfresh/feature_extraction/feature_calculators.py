@@ -1439,6 +1439,7 @@ def cwt_coefficients(x, param):
         widths = tuple(parameter_combination["widths"])
         w = parameter_combination["w"]
         coeff = parameter_combination["coeff"]
+        assert coeff >= 0
 
         if widths not in calculated_cwt:
             calculated_cwt[widths], _ = pywt.cwt(x, scales=widths, wavelet="mexh")
@@ -1476,6 +1477,7 @@ def spkt_welch_density(x, param):
     x = np.asarray(x)
     _, pxx = welch(x, nperseg=min(len(x), max_length_per_segment))
     coeff = [config["coeff"] for config in param]
+    assert all(i >= 0 for i in coeff)
     indices = [f"coeff_{i}" for i in coeff]
     values = [pxx[i] if i < len(pxx) else np.nan for i in coeff]
     return zip(indices, values)
