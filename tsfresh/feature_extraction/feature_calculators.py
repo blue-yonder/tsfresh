@@ -99,6 +99,26 @@ def _roll(a, shift):
     return np.concatenate([a[-idx:], a[:-idx]])
 
 
+def _promote_integer_input(x):
+    """
+    Convert integer and boolean input to a type in which arithmetic cannot overflow.
+
+    Other input is returned unchanged; lists become arrays.
+    """
+    if not isinstance(x, (np.ndarray, pd.Series)):
+        x = np.asarray(x)
+    if x.dtype.kind not in "biu":
+        return x
+    # Within this range, values and pairwise differences are exactly represented
+    # by float64. Use Python integers only for the wider int64/uint64 range.
+    use_object = (
+        x.size
+        and x.dtype.itemsize >= 8
+        and (int(x.min()) < -(2**52) or int(x.max()) > 2**52)
+    )
+    return np.asarray(x).astype(object if use_object else np.float64)
+
+
 def _get_length_sequences_where(x):
     """
     This method calculates the length of all sub-sequences where the array x is either True or 1.
@@ -558,8 +578,7 @@ def abs_energy(x):
     :return: the value of this feature
     :return type: float
     """
-    if not isinstance(x, (np.ndarray, pd.Series)):
-        x = np.asarray(x)
+    x = _promote_integer_input(x)
     return np.dot(x, x)
 
 
@@ -800,6 +819,7 @@ def root_mean_square(x):
     :return: the value of this feature
     :return type: float
     """
+    x = _promote_integer_input(x)
     return np.sqrt(np.mean(np.square(x))) if len(x) > 0 else np.nan
 
 
@@ -2243,6 +2263,7 @@ def energy_ratio_by_chunks(x, param):
     :return: the feature values
     :return type: List[Tuple[str, float]]
     """
+    x = _promote_integer_input(x)
     res_data = []
     res_index = []
     full_series_energy = np.sum(x**2)

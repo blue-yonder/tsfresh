@@ -7,6 +7,7 @@ import unittest
 from random import shuffle
 from unittest import TestCase
 
+from tsfresh import extract_features
 from tsfresh.examples.driftbif_simulation import velocity
 from tsfresh.feature_extraction.feature_calculators import *
 from tsfresh.feature_extraction.feature_calculators import (
@@ -410,6 +411,47 @@ class FeatureCalculationTestCase(TestCase):
         )
         for index, val in res_attr_error:
             self.assertIsNaN(val)
+
+    def test_integer_energy_features(self):
+        # The squares of these values overflow their integer dtype
+        for values, energy in [
+            (np.array([200, 100], dtype=np.uint8), 50000),
+            (np.array([20000, 30000, -20000, -30000], dtype=np.int16), 2600000000),
+            (np.array([2**40, -(2**40)], dtype=np.int64), 2**81),
+            (np.array([2**63, 2**63], dtype=np.uint64), 2**127),
+            (np.array([True, False, True]), 2),
+        ]:
+            self.assertEqualOnAllArrayTypes(abs_energy, values, energy)
+            self.assertAlmostEqualOnAllArrayTypes(
+                root_mean_square, values, math.sqrt(energy / len(values))
+            )
+
+    def test_integer_chunk_energy_ratios(self):
+        values = np.array([20000, 30000, -20000, -30000, 0], dtype=np.int16)
+        param = [{"num_segments": 3, "segment_focus": index} for index in range(3)]
+        total = sum(int(value) ** 2 for value in values)
+        expected = [
+            sum(int(value) ** 2 for value in chunk) / total
+            for chunk in np.array_split(values, 3)
+        ]
+        result = [value for _, value in energy_ratio_by_chunks(values, param)]
+        np.testing.assert_allclose(result, expected)
+        self.assertAlmostEqual(sum(result), 1.0)
+
+    def test_extract_integer_energy_features(self):
+        values = np.array([20000, 30000, -20000, -30000], dtype=np.int16)
+        frame = pd.DataFrame({"id": [0] * len(values), "sample": values})
+        result = extract_features(
+            frame,
+            column_id="id",
+            n_jobs=0,
+            disable_progressbar=True,
+            default_fc_parameters={"abs_energy": None, "root_mean_square": None},
+        )
+        self.assertEqual(result.loc[0, "sample__abs_energy"], 2600000000.0)
+        self.assertAlmostEqual(
+            result.loc[0, "sample__root_mean_square"], math.sqrt(650000000.0)
+        )
 
     def test_abs_energy(self):
         self.assertEqualOnAllArrayTypes(abs_energy, [1, 1, 1], 3)
