@@ -4,6 +4,52 @@ Changelog
 
 tsfresh uses `Semantic Versioning <http://semver.org/>`_
 
+Version 0.22.0
+==============
+- Breaking Change
+    - Drop support for python 3.9 and add support for python 3.13 (#1141)
+    - The columns of the extracted feature matrix (pandas input) are now sorted
+      alphabetically, so the order no longer depends on the data. If you feed
+      feature matrices into models that rely on the column position, align the
+      columns by name (#1142)
+    - ``FeatureSelector.fit`` now aligns numpy array targets with the row order
+      of the feature DataFrame (using its index) instead of giving them a new
+      default index. ``pd.Series`` targets are still aligned by their labels (#1136)
+    - ``ComprehensiveFCParameters`` now contains ``mean_n_absolute_max`` for all
+      three configured ``number_of_maxima`` (3, 5, 7) instead of only the last
+      one, so two additional columns are extracted by default (#1128)
+    - Unused categories of a categorical ID column no longer produce (empty)
+      feature rows for wide and dictionary inputs (#1137)
+    - Negative ``segment_focus`` in ``energy_ratio_by_chunks`` and negative
+      ``coeff`` in ``spkt_welch_density`` and ``cwt_coefficients`` now raise an
+      ``AssertionError`` instead of silently returning a wrong value (#1148, #1149)
+    - The following bugfixes change the values of the calculated features. If you
+      trained models on features extracted with an older version, please
+      re-extract them:
+
+        - ``sample_entropy`` counts the template matches over the same ``N - m``
+          templates, as in the original definition (#1153)
+        - The kurtosis in ``fft_aggregated`` uses the correct fourth moment (#1132)
+        - ``spkt_welch_density`` keeps each value paired with its coefficient when
+          a coefficient is out of range (#1143)
+        - ``mean_n_absolute_max`` returns a value instead of NaN for series with
+          exactly ``number_of_maxima`` samples (#1135)
+        - ``ar_coefficient`` returns NaN for all coefficients when the AR fit fails,
+          instead of 0 for the last one (#1151)
+        - ``benford_correlation`` uses the correct leading digit for large and
+          negative integers (#1154)
+        - Integer input no longer overflows or wraps around in ``abs_energy``,
+          ``root_mean_square``, ``energy_ratio_by_chunks``, ``mean_change``,
+          ``mean_abs_change``, ``absolute_sum_of_changes``, ``cid_ce`` and
+          ``change_quantiles`` (#1133, #1134)
+- Bugfixes/Typos/Documentation:
+    - Make tsfresh ready for pandas >= 3.1 (#1141)
+    - The imputation functions now really convert the DataFrame to float64 in place,
+      as documented, which also fixes a TypeError for float32 columns with pandas 3.1 (#1139)
+    - Clarify rolling window and forecast target alignment in the documentation (#1144)
+    - Fix the documented formula of ``mean_second_derivative_central`` (#1131)
+    - Fix citation, dead links and typos in docstrings and documentation (#1125, #1129, #1130)
+
 Version 0.21.2
 ==============
 - Bugfixes/Typos/Documentation:
