@@ -263,10 +263,9 @@ def _count_template_pairs(templates, tolerance):
     """
     Count ordered template pairs with a Chebyshev distance of at most ``tolerance``.
 
-    The count includes the trivial pair of every template with itself, exactly
-    like the dense ``|t_i - t_j| <= tolerance`` matrix did. Building a k-d tree
-    keeps both the runtime linear in the number of templates up to the query
-    cost and the memory linear instead of quadratic.
+    The count includes the trivial pair of every template with itself. Building
+    a k-d tree keeps both the runtime linear in the number of templates up to
+    the query cost and the memory linear instead of quadratic.
     """
     tree = cKDTree(templates)
     return int(tree.count_neighbors(tree, tolerance, p=np.inf))
@@ -1769,8 +1768,8 @@ def sample_entropy(x):
     """
     x = np.array(x)
 
-    # if one of the values is NaN, we can not compute anything meaningful
-    if np.isnan(x).any():
+    # if one of the values is not finite, we can not compute anything meaningful
+    if not np.isfinite(x).all():
         return np.nan
 
     m = 2  # common value for m, according to wikipedia...
@@ -1785,8 +1784,8 @@ def sample_entropy(x):
     xm = _into_subchunks(x, m)[:-1]
 
     # Count the template pairs whose Chebyshev distance is below the tolerance.
-    # The previous version formed the full distance matrix, which is quadratic
-    # in both time and memory; the k-d tree only has to visit the neighbours.
+    # The k-d tree keeps the runtime near linear in the number of templates and
+    # the memory linear instead of quadratic.
     # count_neighbors() also counts the trivial pair of each template with
     # itself, so one count per template is subtracted again.
     B = _count_template_pairs(xm, tolerance) - len(xm)
