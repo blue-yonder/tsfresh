@@ -1074,11 +1074,11 @@ class FeatureCalculationTestCase(TestCase):
         self.assertAlmostEqual(result["coeff_0"], 0.0)
         self.assertAlmostEqual(result["coeff_1"], 4 / 3)
 
-        # A negative coeff is out of range and must return NaN like a
-        # missing coefficient, not wrap around to the last density value.
+        # A negative coeff never makes sense and must not silently wrap
+        # around to the last density value.
         param = [{"coeff": -1}]
-        result = dict(spkt_welch_density(x, param))
-        self.assertIsNaN(result["coeff_-1"])
+        with self.assertRaises(AssertionError):
+            dict(spkt_welch_density(x, param))
 
     def test_cwt_coefficients(self):
         x = [0.1, 0.2, 0.3]
@@ -1101,6 +1101,12 @@ class FeatureCalculationTestCase(TestCase):
         # todo: add unit test for the values
         self.assertCountEqual(list(res.index), expected_index)
         self.assertTrue(math.isnan(res["coeff_5__w_3__widths_(1, 3)"]))
+
+        # A negative coeff never makes sense and must not silently wrap
+        # around to the last coefficient.
+        param = [{"widths": (1, 2), "coeff": -1, "w": 1}]
+        with self.assertRaises(AssertionError):
+            dict(cwt_coefficients(x, param))
 
     def test_ar_coefficient(self):
 
