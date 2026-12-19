@@ -7,6 +7,7 @@ import unittest
 from random import shuffle
 from unittest import TestCase
 
+from tsfresh import extract_features
 from tsfresh.examples.driftbif_simulation import velocity
 from tsfresh.feature_extraction.feature_calculators import *
 from tsfresh.feature_extraction.feature_calculators import (
@@ -411,12 +412,125 @@ class FeatureCalculationTestCase(TestCase):
         for index, val in res_attr_error:
             self.assertIsNaN(val)
 
+    def test_integer_energy_features(self):
+        # The squares of these values overflow their integer dtype
+        for values, energy in [
+            (np.array([200, 100], dtype=np.uint8), 50000),
+            (np.array([20000, 30000, -20000, -30000], dtype=np.int16), 2600000000),
+            (np.array([2**40, -(2**40)], dtype=np.int64), 2**81),
+            (np.array([2**63, 2**63], dtype=np.uint64), 2**127),
+            (np.array([True, False, True]), 2),
+        ]:
+            self.assertEqualOnAllArrayTypes(abs_energy, values, energy)
+            self.assertAlmostEqualOnAllArrayTypes(
+                root_mean_square, values, math.sqrt(energy / len(values))
+            )
+
+    def test_integer_chunk_energy_ratios(self):
+        values = np.array([20000, 30000, -20000, -30000, 0], dtype=np.int16)
+        param = [{"num_segments": 3, "segment_focus": index} for index in range(3)]
+        total = sum(int(value) ** 2 for value in values)
+        expected = [
+            sum(int(value) ** 2 for value in chunk) / total
+            for chunk in np.array_split(values, 3)
+        ]
+        result = [value for _, value in energy_ratio_by_chunks(values, param)]
+        np.testing.assert_allclose(result, expected)
+        self.assertAlmostEqual(sum(result), 1.0)
+
+    def test_extract_integer_energy_features(self):
+        values = np.array([20000, 30000, -20000, -30000], dtype=np.int16)
+        frame = pd.DataFrame({"id": [0] * len(values), "sample": values})
+        result = extract_features(
+            frame,
+            column_id="id",
+            n_jobs=0,
+            disable_progressbar=True,
+            default_fc_parameters={"abs_energy": None, "root_mean_square": None},
+        )
+        self.assertEqual(result.loc[0, "sample__abs_energy"], 2600000000.0)
+        self.assertAlmostEqual(
+            result.loc[0, "sample__root_mean_square"], math.sqrt(650000000.0)
+        )
+
     def test_abs_energy(self):
         self.assertEqualOnAllArrayTypes(abs_energy, [1, 1, 1], 3)
         self.assertEqualOnAllArrayTypes(abs_energy, [1, 2, 3], 14)
         self.assertEqualOnAllArrayTypes(abs_energy, [-1, 2, -3], 14)
         self.assertAlmostEqualOnAllArrayTypes(abs_energy, [-1, 1.3], 2.69)
         self.assertEqualOnAllArrayTypes(abs_energy, [1], 1)
+
+    def test_integer_temporal_features(self):
+        # The differences of these values wrap around or overflow in their dtype
+        for values, differences in [
+            (np.array([10, 9, 8, 7], dtype=np.uint8), [-1, -1, -1]),
+            (
+                np.array([-30000, 30000, 0, -30000], dtype=np.int16),
+                [60000, -30000, -30000],
+            ),
+            (np.array([-(2**31), 2**31 - 1], dtype=np.int32), [2**32 - 1]),
+            (np.array([True, False, False, True]), [-1, 0, 1]),
+        ]:
+            total = sum(abs(d) for d in differences)
+            n = len(differences)
+            complexity = math.sqrt(sum(d**2 for d in differences))
+            self.assertAlmostEqualOnAllArrayTypes(
+                absolute_sum_of_changes, values, total
+            )
+            self.assertAlmostEqualOnAllArrayTypes(mean_abs_change, values, total / n)
+            self.assertAlmostEqualOnAllArrayTypes(
+                mean_change, values, sum(differences) / n
+            )
+            self.assertAlmostEqualOnAllArrayTypes(cid_ce, values, complexity, False)
+
+    def test_large_integer_temporal_features(self):
+        # Neighbouring values above 2**53 are equal in float64, so these cases
+        # cannot use the helpers above, which also run a float64 Series
+        for values, differences in [
+            (np.array([2**60 + 3, 2**60 + 1, 2**60 + 2], dtype=np.int64), [-2, 1]),
+            (np.array([2**64 - 1, 2**64 - 2, 2**64 - 3], dtype=np.uint64), [-1, -1]),
+        ]:
+            total = sum(abs(d) for d in differences)
+            n = len(differences)
+            complexity = math.sqrt(sum(d**2 for d in differences))
+            for x in [values, pd.Series(values)]:
+                self.assertEqual(absolute_sum_of_changes(x), total)
+                self.assertEqual(mean_abs_change(x), total / n)
+                self.assertEqual(mean_change(x), sum(differences) / n)
+                self.assertAlmostEqual(cid_ce(x, False), complexity)
+
+    def test_integer_change_quantiles(self):
+        values = np.array([10, 9, 8, 7], dtype=np.uint8)
+        self.assertEqualOnAllArrayTypes(
+            change_quantiles, values, -1, 0, 1, False, "mean"
+        )
+        self.assertEqualOnAllArrayTypes(change_quantiles, values, 1, 0, 1, True, "mean")
+        self.assertEqualOnAllArrayTypes(
+            change_quantiles, values, -1, 0.25, 0.75, False, "mean"
+        )
+
+    def test_extract_integer_temporal_features(self):
+        frame = pd.DataFrame(
+            {"id": [0] * 4, "sample": np.array([10, 9, 8, 7], dtype=np.uint8)}
+        )
+        result = extract_features(
+            frame,
+            column_id="id",
+            n_jobs=0,
+            disable_progressbar=True,
+            default_fc_parameters={
+                "mean_change": None,
+                "mean_abs_change": None,
+                "absolute_sum_of_changes": None,
+                "cid_ce": [{"normalize": False}],
+            },
+        )
+        self.assertEqual(result.loc[0, "sample__mean_change"], -1)
+        self.assertEqual(result.loc[0, "sample__mean_abs_change"], 1)
+        self.assertEqual(result.loc[0, "sample__absolute_sum_of_changes"], 3)
+        self.assertAlmostEqual(
+            result.loc[0, "sample__cid_ce__normalize_False"], math.sqrt(3)
+        )
 
     def test_cid_ce(self):
         self.assertEqualOnAllArrayTypes(cid_ce, [1, 1, 1], 0, normalize=True)
@@ -1160,6 +1274,11 @@ class FeatureCalculationTestCase(TestCase):
         self.assertAlmostEqual(res["coeff_2__k_2"], -2, places=2)
         self.assertTrue(np.isnan(res["coeff_3__k_2"]))
 
+    def test_ar_coefficient_unfittable_series_returns_nan_for_every_coeff(self):
+        param = [{"k": 10, "coeff": coeff} for coeff in range(11)]
+        res = dict(ar_coefficient([1, 2, 3, 5, 4], param))
+        self.assertTrue(np.isnan(res["coeff_10__k_10"]))
+
     def test_time_reversal_asymmetry_statistic(self):
         x = [1] * 10
         self.assertAlmostEqualOnAllArrayTypes(
@@ -1340,25 +1459,28 @@ class FeatureCalculationTestCase(TestCase):
             7,
             8,
         ]
-        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 2.38262780)
-        # This is not very complex, so it gives a small value
+        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 2.36712361)
+        # A constant series is perfectly regular, so its entropy is 0
         ts = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
-        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0.25131442)
-        # however adding a 2 increases complexity
+        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0)
+        # however adding a 2 increases complexity. Only exact matches count
+        # (tolerance 0.06). Of the first N - m = 8 templates of length 2, six are
+        # [1, 1], so B = 6 * 5 = 30 and of the 8 templates of length 3, five are
+        # [1, 1, 1], so A = 5 * 4 = 20, giving -log(20 / 30) = log(1.5)
         ts = [1, 1, 2, 1, 1, 1, 1, 1, 1, 1]
-        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0.74193734)
+        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, np.log(1.5))
         # and it does not matter where
         ts = [1, 1, 1, 2, 1, 1, 1, 1, 1, 1]
-        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0.74193734)
-        # negative numbers also work
+        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, np.log(1.5))
+        # negative numbers also work, and a periodic series is regular
         ts = [1, -1, 1, -1, 1, -1]
-        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0.69314718)
+        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0)
         # nan gives nan
         ts = [1, -1, 1, np.nan, 1, -1]
         self.assertIsNanOnAllArrayTypes(sample_entropy, ts)
-        # this is not a very "random" list, so it should give a small entropy
+        # a ramp matches the same template pairs at lengths m and m + 1
         ts = list(range(1000))
-        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0.0010314596066622707)
+        self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0)
 
     def test_autocorrelation(self):
         self.assertAlmostEqualOnAllArrayTypes(
@@ -2047,6 +2169,22 @@ class FeatureCalculationTestCase(TestCase):
         self.assertAlmostEqual(benford_correlation(fibonacci_list), 0.998003988)
         self.assertAlmostEqual(benford_correlation(list_with_nan), 0.10357511)
         self.assertIsNaN(benford_correlation(equal_list))
+
+    def test_benford_correlation_signed_minimum(self):
+        """The magnitude of the minimum signed integer cannot fit its dtype."""
+        values = np.array([-32768, 22, 42, 23], dtype=np.int16)
+        self.assertAlmostEqual(
+            benford_correlation(values), benford_correlation([3, 2, 4, 2])
+        )
+
+    def test_benford_correlation_large_integers(self):
+        """Rounding to float must not change the first digit from 9 to 1."""
+        for dtype in (np.int64, np.uint64):
+            with self.subTest(dtype=dtype):
+                values = np.array([10**18 - 1, 12, 18, 41], dtype=dtype)
+                self.assertAlmostEqual(
+                    benford_correlation(values), benford_correlation([9, 1, 1, 4])
+                )
 
     def test_query_similarity_count(self):
         np.random.seed(42)
