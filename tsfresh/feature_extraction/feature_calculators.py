@@ -1519,7 +1519,7 @@ def ar_coefficient(x, param):
                 calculated_ar = AutoReg(x_as_list, lags=k, trend="c")
                 calculated_ar_params[k] = calculated_ar.fit().params
             except (ZeroDivisionError, LinAlgError, ValueError):
-                calculated_ar_params[k] = [np.nan] * k
+                calculated_ar_params[k] = [np.nan] * (k + 1)
 
         mod = calculated_ar_params[k]
         if p <= k:
@@ -1752,9 +1752,11 @@ def sample_entropy(x):
         x
     )  # 0.2 is a common value for r, according to wikipedia...
 
-    # Split time series and save all templates of length m
+    # Split time series and save the templates of length m
     # Basically we turn [1, 2, 3, 4] into [1, 2], [2, 3], [3, 4]
-    xm = _into_subchunks(x, m)
+    # As in [2], only the first N - m templates are used, so that the matches of
+    # length m and m + 1 are counted over the same template starts.
+    xm = _into_subchunks(x, m)[:-1]
 
     # Now calculate the maximum distance between each of those pairs
     #   np.abs(xmi - xm).max(axis=1)
@@ -1779,7 +1781,7 @@ def sample_entropy(x):
     )
 
     # Return SampEn
-    return -np.log(A / B)
+    return np.log(B / A)
 
 
 @set_property("fctype", "simple")
@@ -2394,10 +2396,17 @@ def benford_correlation(x):
     """
     x = np.asarray(x)
 
-    # retrieve first digit from data
-    x = np.array(
-        [int(str(np.format_float_scientific(i))[:1]) for i in np.abs(np.nan_to_num(x))]
-    )
+    if np.issubdtype(x.dtype, np.integer):
+        # Avoid abs overflowing at the signed minimum and decimal digits
+        # rounding across powers of ten when converted to floating point.
+        x = np.array([int(str(i).lstrip("-")[0]) for i in x])
+    else:
+        x = np.array(
+            [
+                int(str(np.format_float_scientific(i))[:1])
+                for i in np.abs(np.nan_to_num(x))
+            ]
+        )
 
     # benford distribution
     benford_distribution = np.array([np.log10(1 + 1 / n) for n in range(1, 10)])
