@@ -587,8 +587,7 @@ def abs_energy(x):
     :return: the value of this feature
     :return type: float
     """
-    if not isinstance(x, (np.ndarray, pd.Series)):
-        x = np.asarray(x)
+    x = _promote_integer_input(x)
     return np.dot(x, x)
 
 
@@ -829,6 +828,7 @@ def root_mean_square(x):
     :return: the value of this feature
     :return type: float
     """
+    x = _promote_integer_input(x)
     return np.sqrt(np.mean(np.square(x))) if len(x) > 0 else np.nan
 
 
@@ -2272,6 +2272,7 @@ def energy_ratio_by_chunks(x, param):
     :return: the feature values
     :return type: List[Tuple[str, float]]
     """
+    x = _promote_integer_input(x)
     res_data = []
     res_index = []
     full_series_energy = np.sum(x**2)
