@@ -100,6 +100,26 @@ def _roll(a, shift):
     return np.concatenate([a[-idx:], a[:-idx]])
 
 
+def _promote_integer_input(x):
+    """
+    Convert integer and boolean input to a type in which arithmetic cannot overflow.
+
+    Other input is returned unchanged; lists become arrays.
+    """
+    if not isinstance(x, (np.ndarray, pd.Series)):
+        x = np.asarray(x)
+    if x.dtype.kind not in "biu":
+        return x
+    # Within this range, values and pairwise differences are exactly represented
+    # by float64. Use Python integers only for the wider int64/uint64 range.
+    use_object = (
+        x.size
+        and x.dtype.itemsize >= 8
+        and (int(x.min()) < -(2**52) or int(x.max()) > 2**52)
+    )
+    return np.asarray(x).astype(object if use_object else np.float64)
+
+
 def _get_length_sequences_where(x):
     """
     This method calculates the length of all sub-sequences where the array x is either True or 1.
@@ -127,6 +147,15 @@ def _get_length_sequences_where(x):
 
     res = [len(list(group)) for value, group in itertools.groupby(x) if value == 1]
     return res if len(res) > 0 else [0]
+
+
+def _get_differences(x):
+    """Compute signed differences without integer overflow or lost low bits."""
+    x = np.asarray(x)
+    if x.dtype.kind in "biu":
+        # Subtract exactly, then store the differences as float64
+        return np.diff(_promote_integer_input(x)).astype(np.float64)
+    return np.diff(x)
 
 
 def _estimate_friedrich_coefficients(x, m, r):
@@ -582,8 +611,7 @@ def abs_energy(x):
     :return: the value of this feature
     :return type: float
     """
-    if not isinstance(x, (np.ndarray, pd.Series)):
-        x = np.asarray(x)
+    x = _promote_integer_input(x)
     return np.dot(x, x)
 
 
@@ -620,7 +648,7 @@ def cid_ce(x, normalize):
         else:
             return 0.0
 
-    x = np.diff(x)
+    x = _get_differences(x)
     return np.sqrt(np.dot(x, x))
 
 
@@ -641,7 +669,7 @@ def mean_abs_change(x):
     :return: the value of this feature
     :return type: float
     """
-    return np.mean(np.abs(np.diff(x)))
+    return np.mean(np.abs(_get_differences(x)))
 
 
 @set_property("fctype", "simple")
@@ -660,7 +688,7 @@ def mean_change(x):
     :return: the value of this feature
     :return type: float
     """
-    x = np.asarray(x)
+    x = _promote_integer_input(np.asarray(x))
     return (x[-1] - x[0]) / (len(x) - 1) if len(x) > 1 else np.nan
 
 
@@ -824,6 +852,7 @@ def root_mean_square(x):
     :return: the value of this feature
     :return type: float
     """
+    x = _promote_integer_input(x)
     return np.sqrt(np.mean(np.square(x))) if len(x) > 0 else np.nan
 
 
@@ -841,7 +870,7 @@ def absolute_sum_of_changes(x):
     :return: the value of this feature
     :return type: float
     """
-    return np.sum(np.abs(np.diff(x)))
+    return np.sum(np.abs(_get_differences(x)))
 
 
 @set_property("fctype", "simple")
@@ -1434,6 +1463,7 @@ def cwt_coefficients(x, param):
         widths = tuple(parameter_combination["widths"])
         w = parameter_combination["w"]
         coeff = parameter_combination["coeff"]
+        assert coeff >= 0
 
         if widths not in calculated_cwt:
             calculated_cwt[widths], _ = pywt.cwt(x, scales=widths, wavelet="mexh")
@@ -1471,6 +1501,7 @@ def spkt_welch_density(x, param):
     x = np.asarray(x)
     _, pxx = welch(x, nperseg=min(len(x), max_length_per_segment))
     coeff = [config["coeff"] for config in param]
+    assert all(i >= 0 for i in coeff)
     indices = [f"coeff_{i}" for i in coeff]
     values = [pxx[i] if i < len(pxx) else np.nan for i in coeff]
     return zip(indices, values)
@@ -1514,7 +1545,7 @@ def ar_coefficient(x, param):
                 calculated_ar = AutoReg(x_as_list, lags=k, trend="c")
                 calculated_ar_params[k] = calculated_ar.fit().params
             except (ZeroDivisionError, LinAlgError, ValueError):
-                calculated_ar_params[k] = [np.nan] * k
+                calculated_ar_params[k] = [np.nan] * (k + 1)
 
         mod = calculated_ar_params[k]
         if p <= k:
@@ -1554,7 +1585,7 @@ def change_quantiles(x, ql, qh, isabs, f_agg):
     if ql >= qh:
         return 0.0
 
-    div = np.diff(x)
+    div = _get_differences(x)
     if isabs:
         div = np.abs(div)
     # All values that originate from the corridor between the quantiles ql and qh will have the category 0,
@@ -1747,9 +1778,11 @@ def sample_entropy(x):
         x
     )  # 0.2 is a common value for r, according to wikipedia...
 
-    # Split time series and save all templates of length m
+    # Split time series and save the templates of length m
     # Basically we turn [1, 2, 3, 4] into [1, 2], [2, 3], [3, 4]
-    xm = _template_matrix(x, m)
+    # As in [2], only the first N - m templates are used, so that the matches of
+    # length m and m + 1 are counted over the same template starts.
+    xm = _into_subchunks(x, m)[:-1]
 
     # Count the template pairs whose Chebyshev distance is below the tolerance.
     # The previous version formed the full distance matrix, which is quadratic
@@ -1759,12 +1792,12 @@ def sample_entropy(x):
     B = _count_template_pairs(xm, tolerance) - len(xm)
 
     # Similar for computing A
-    xmp1 = _template_matrix(x, m + 1)
+    xmp1 = _into_subchunks(x, m + 1)
 
     A = _count_template_pairs(xmp1, tolerance) - len(xmp1)
 
     # Return SampEn
-    return -np.log(np.divide(A, B))
+    return np.log(B / A)
 
 
 @set_property("fctype", "simple")
@@ -2262,6 +2295,7 @@ def energy_ratio_by_chunks(x, param):
     :return: the feature values
     :return type: List[Tuple[str, float]]
     """
+    x = _promote_integer_input(x)
     res_data = []
     res_index = []
     full_series_energy = np.sum(x**2)
@@ -2269,7 +2303,7 @@ def energy_ratio_by_chunks(x, param):
     for parameter_combination in param:
         num_segments = parameter_combination["num_segments"]
         segment_focus = parameter_combination["segment_focus"]
-        assert segment_focus < num_segments
+        assert 0 <= segment_focus < num_segments
         assert num_segments > 0
 
         if full_series_energy == 0:
@@ -2383,10 +2417,17 @@ def benford_correlation(x):
     """
     x = np.asarray(x)
 
-    # retrieve first digit from data
-    x = np.array(
-        [int(str(np.format_float_scientific(i))[:1]) for i in np.abs(np.nan_to_num(x))]
-    )
+    if np.issubdtype(x.dtype, np.integer):
+        # Avoid abs overflowing at the signed minimum and decimal digits
+        # rounding across powers of ten when converted to floating point.
+        x = np.array([int(str(i).lstrip("-")[0]) for i in x])
+    else:
+        x = np.array(
+            [
+                int(str(np.format_float_scientific(i))[:1])
+                for i in np.abs(np.nan_to_num(x))
+            ]
+        )
 
     # benford distribution
     benford_distribution = np.array([np.log10(1 + 1 / n) for n in range(1, 10)])
