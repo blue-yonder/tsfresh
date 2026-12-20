@@ -75,7 +75,6 @@ test = [
     "seaborn>=0.12",
     "ipython>=8",
     "notebook>=6",
-    "pandas-datareader>=0.10",
 ]
 dev = [
     { include-group = "test" },
