@@ -1481,6 +1481,10 @@ class FeatureCalculationTestCase(TestCase):
         # a ramp matches the same template pairs at lengths m and m + 1
         ts = list(range(1000))
         self.assertAlmostEqualOnAllArrayTypes(sample_entropy, ts, 0)
+        # integer input goes through float in the k-d tree; an unsigned array
+        # no longer wraps around on subtraction and matches its float version
+        ts = np.array([1, 2, 1, 2, 1, 2, 1, 2], dtype=np.uint8)
+        self.assertAlmostEqual(sample_entropy(ts), sample_entropy(ts.astype(float)))
 
     def test_autocorrelation(self):
         self.assertAlmostEqualOnAllArrayTypes(
@@ -1714,6 +1718,9 @@ class FeatureCalculationTestCase(TestCase):
         self.assertRaises(
             ValueError, approximate_entropy, x=[12, 13, 15, 16, 17] * 10, m=2, r=-0.5
         )
+        # non-finite input cannot be matched against a tolerance
+        ts = [1, -1, 1, np.nan, 1, -1]
+        self.assertIsNanOnAllArrayTypes(approximate_entropy, ts, m=2, r=0.2)
 
     def test_absolute_maximum(self):
         self.assertEqualOnAllArrayTypes(absolute_maximum, [-5, 0, 1], 5)

@@ -30,6 +30,7 @@ import pywt
 import stumpy
 from numpy.linalg import LinAlgError
 from scipy.signal import find_peaks_cwt, welch
+from scipy.spatial import cKDTree
 from scipy.stats import linregress
 from statsmodels.tools.sm_exceptions import MissingDataError
 from statsmodels.tsa.ar_model import AutoReg
@@ -246,6 +247,28 @@ def _into_subchunks(x, subchunk_length, every_n=1):
 
     indexer = np.expand_dims(indices, axis=0) + np.expand_dims(shift_starts, axis=1)
     return np.asarray(x)[indexer]
+
+
+def _template_matrix(x, length):
+    """
+    Return all consecutive windows of ``length`` samples, one per row.
+    """
+    x = np.asarray(x)
+    if length == 1:
+        return x.reshape(-1, 1)
+    return _into_subchunks(x, length)
+
+
+def _count_template_pairs(templates, tolerance):
+    """
+    Count ordered template pairs with a Chebyshev distance of at most ``tolerance``.
+
+    The count includes the trivial pair of every template with itself. Building
+    a k-d tree keeps both the runtime linear in the number of templates up to
+    the query cost and the memory linear instead of quadratic.
+    """
+    tree = cKDTree(templates)
+    return int(tree.count_neighbors(tree, tolerance, p=np.inf))
 
 
 def set_property(key, value):
@@ -1745,8 +1768,8 @@ def sample_entropy(x):
     """
     x = np.array(x)
 
-    # if one of the values is NaN, we can not compute anything meaningful
-    if np.isnan(x).any():
+    # if one of the values is not finite, we can not compute anything meaningful
+    if not np.isfinite(x).all():
         return np.nan
 
     m = 2  # common value for m, according to wikipedia...
@@ -1760,27 +1783,17 @@ def sample_entropy(x):
     # length m and m + 1 are counted over the same template starts.
     xm = _into_subchunks(x, m)[:-1]
 
-    # Now calculate the maximum distance between each of those pairs
-    #   np.abs(xmi - xm).max(axis=1)
-    # and check how many are below the tolerance.
-    # For speed reasons, we are not doing this in a nested for loop,
-    # but with numpy magic.
-    # Example:
-    # if x = [1, 2, 3]
-    # then xm = [[1, 2], [2, 3]]
-    # so we will substract xm from [1, 2] => [[0, 0], [-1, -1]]
-    # and from [2, 3] => [[1, 1], [0, 0]]
-    # taking the abs and max gives us:
-    # [0, 1] and [1, 0]
-    # as the diagonal elements are always 0, we substract 1.
-    B = np.sum([np.sum(np.abs(xmi - xm).max(axis=1) <= tolerance) - 1 for xmi in xm])
+    # Count the template pairs whose Chebyshev distance is below the tolerance.
+    # The k-d tree keeps the runtime near linear in the number of templates and
+    # the memory linear instead of quadratic.
+    # count_neighbors() also counts the trivial pair of each template with
+    # itself, so one count per template is subtracted again.
+    B = _count_template_pairs(xm, tolerance) - len(xm)
 
     # Similar for computing A
     xmp1 = _into_subchunks(x, m + 1)
 
-    A = np.sum(
-        [np.sum(np.abs(xmi - xmp1).max(axis=1) <= tolerance) - 1 for xmi in xmp1]
-    )
+    A = _count_template_pairs(xmp1, tolerance) - len(xmp1)
 
     # Return SampEn
     return np.log(B / A)
@@ -1826,13 +1839,18 @@ def approximate_entropy(x, m, r):
     if N <= m + 1:
         return 0
 
+    # The k-d tree below rejects non-finite templates. The dense version
+    # returned nan or -inf for such input without saying so.
+    if not np.isfinite(x).all():
+        return np.nan
+
     def _phi(m):
-        x_re = np.array([x[i : i + m] for i in range(N - m + 1)])
-        C = np.sum(
-            np.max(np.abs(x_re[:, np.newaxis] - x_re[np.newaxis, :]), axis=2) <= r,
-            axis=0,
-        ) / (N - m + 1)
-        return np.sum(np.log(C)) / (N - m + 1.0)
+        templates = _template_matrix(x, m)
+        counts = cKDTree(templates).query_ball_point(
+            templates, r, p=np.inf, return_length=True
+        )
+        C = counts / counts.size
+        return np.sum(np.log(C)) / counts.size
 
     return np.abs(_phi(m) - _phi(m + 1))
 
