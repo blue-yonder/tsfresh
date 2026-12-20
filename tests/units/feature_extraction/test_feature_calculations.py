@@ -1274,6 +1274,13 @@ class FeatureCalculationTestCase(TestCase):
         self.assertAlmostEqual(res["coeff_2__k_2"], -2, places=2)
         self.assertTrue(np.isnan(res["coeff_3__k_2"]))
 
+    def test_ar_coefficient_rejects_negative_coeff(self):
+        """A negative index must not select the last fitted lag."""
+        x = [1, 2, 3, 5, 4, 6]
+        for coeff in (-1, -3):
+            with self.subTest(coeff=coeff), self.assertRaises(AssertionError):
+                ar_coefficient(x, [{"k": 1, "coeff": coeff}])
+
     def test_ar_coefficient_unfittable_series_returns_nan_for_every_coeff(self):
         param = [{"k": 10, "coeff": coeff} for coeff in range(11)]
         res = dict(ar_coefficient([1, 2, 3, 5, 4], param))
