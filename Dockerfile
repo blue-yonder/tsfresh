@@ -1,6 +1,6 @@
 # Define builder and base image
-FROM python:3.8-slim as base
-FROM python:3.8 as builder
+FROM python:3.13-slim AS base
+FROM python:3.13 AS builder
 
 LABEL maintainer="nilslennartbraun@gmail.com"
 

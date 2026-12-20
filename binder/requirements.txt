@@ -1,1 +1,6 @@
--e .[testing]
+-e .[dask]
+matplotlib
+seaborn
+ipython
+notebook
+pandas-datareader
