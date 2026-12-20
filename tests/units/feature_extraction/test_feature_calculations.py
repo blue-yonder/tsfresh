@@ -497,7 +497,49 @@ class FeatureCalculationTestCase(TestCase):
                 self.assertEqual(absolute_sum_of_changes(x), total)
                 self.assertEqual(mean_abs_change(x), total / n)
                 self.assertEqual(mean_change(x), sum(differences) / n)
+                self.assertEqual(
+                    mean_second_derivative_central(x),
+                    (differences[-1] - differences[0]) / (2 * (n - 1)),
+                )
                 self.assertAlmostEqual(cid_ce(x, False), complexity)
+
+    def test_integer_second_derivative(self):
+        for values, expected in [
+            (np.array([10, 9, 7, 7, 3], dtype=np.uint8), -0.5),
+            (np.array([True, False, True]), 1),
+        ]:
+            self.assertAlmostEqualOnAllArrayTypes(
+                mean_second_derivative_central, values, expected
+            )
+        self.assertIsNanOnAllArrayTypes(mean_second_derivative_central, [1, 2])
+
+    def test_integer_lag_products(self):
+        values = np.array([100, -100, 120, -120, 110], dtype=np.int8)
+        self.assertAlmostEqualOnAllArrayTypes(c3, values, -448000, lag=1)
+        self.assertAlmostEqualOnAllArrayTypes(
+            time_reversal_asymmetry_statistic, values, 364000 / 3, lag=1
+        )
+
+    def test_extract_unsigned_friedrich_features(self):
+        values = np.array([3, 2, 1, 0, 1, 2, 3], dtype=np.uint8)
+        frame = pd.DataFrame({"id": 0, "sample": values})
+        result = extract_features(
+            frame,
+            column_id="id",
+            n_jobs=0,
+            disable_progressbar=True,
+            default_fc_parameters={
+                "friedrich_coefficients": [{"m": 1, "r": 2, "coeff": 0}],
+                "max_langevin_fixed_point": [{"m": 1, "r": 2}],
+            },
+        )
+        # The two bins have mean changes of +1/3 and -1/3 at 2/3 and 7/3.
+        self.assertAlmostEqual(
+            result.loc[0, "sample__friedrich_coefficients__coeff_0__m_1__r_2"], -0.4
+        )
+        self.assertAlmostEqual(
+            result.loc[0, "sample__max_langevin_fixed_point__m_1__r_2"], 1.5
+        )
 
     def test_integer_change_quantiles(self):
         values = np.array([10, 9, 8, 7], dtype=np.uint8)
