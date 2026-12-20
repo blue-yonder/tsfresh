@@ -1,6 +1,97 @@
 [build-system]
-# setuptools is capped below 70 because PyScaffold <4 (used by this project)
-# has known compatibility issues with setuptools>=70.  Once the project
-# migrates to PyScaffold 4+, this upper bound can be removed.
-requires = ["setuptools<70", "wheel", "pyscaffold>=3.3a0,<4"]
+requires = ["setuptools>=77", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "tsfresh"
+description = "tsfresh extracts relevant characteristics from time series"
+readme = "README.md"
+authors = [
+    { name = "Maximilian Christ", email = "max.christ@me.com" },
+    { name = "Nils Braun" },
+    { name = "Julius Neuffer" },
+    { name = "Andreas W. Kempa-Liehr" },
+]
+license = "MIT"
+license-files = ["LICENSE.txt"]
+requires-python = ">=3.10"
+dynamic = ["version"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3 :: Only",
+    "Operating System :: Unix",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: MacOS",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Software Development",
+]
+dependencies = [
+    "requests>=2.25",
+    "numpy>=1.23.5",
+    "pandas>=1.5",
+    "scipy>=1.14.0",
+    "statsmodels>=0.13.2",
+    "pywavelets>=1.4",
+    "scikit-learn>=1.1",
+    "tqdm>=4.62",
+    "stumpy>=1.13",
+    "cloudpickle>=2.0",
+]
+
+[project.optional-dependencies]
+dask = [
+    "dask[dataframe]>=2022.10",
+    "distributed>=2022.10",
+]
+docs = [
+    "Sphinx>=6.1.3",
+    "sphinx_rtd_theme>=1.2.0",
+    "docutils>=0.18.1",
+]
+
+[project.urls]
+Homepage = "https://github.com/blue-yonder/tsfresh"
+Documentation = "https://tsfresh.readthedocs.io"
+Changelog = "https://tsfresh.readthedocs.io/en/latest/text/changes.html"
+
+[project.scripts]
+run_tsfresh = "tsfresh.scripts.run_tsfresh:main"
+
+[dependency-groups]
+test = [
+    "tsfresh[dask]",
+    "pytest>=7",
+    "pytest-cov>=4",
+    "pytest-xdist>=3",
+    "pytest-benchmark>=4",
+    "mock>=4",
+    "matplotlib>=3.5",
+    "seaborn>=0.12",
+    "ipython>=8",
+    "notebook>=6",
+]
+dev = [
+    { include-group = "test" },
+    "pre-commit",
+]
+
+[tool.setuptools.packages.find]
+include = ["tsfresh*"]
+
+[tool.setuptools.exclude-package-data]
+# 6 MB benchmark input, only needed in the sdist
+"tsfresh.scripts" = ["data.txt"]
+
+[tool.setuptools_scm]
+fallback_version = "0.0.0"
+
+[tool.pytest.ini_options]
+junit_family = "xunit2"
+addopts = "--cov tsfresh --cov-report term-missing --verbose"
+testpaths = ["tests"]

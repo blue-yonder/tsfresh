@@ -12,17 +12,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v9.0.0
         with:
           python-version: "3.13"
+          enable-cache: true
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0 pip install ".[testing]"
+        run: uv sync --locked --group test
       - name: Run benchmark
         run: |
           cd tests
-          pytest benchmark.py --benchmark-min-rounds=4 --benchmark-only -n 0 --no-cov --benchmark-json output.json
+          uv run --locked pytest benchmark.py --benchmark-min-rounds=4 --benchmark-only -n 0 --no-cov --benchmark-json output.json
       - name: Upload the file
         uses: actions/upload-artifact@v4
         with:

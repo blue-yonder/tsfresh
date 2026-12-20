@@ -42,17 +42,22 @@ Further, there are some technical decisions we made:
 Installation
 ''''''''''''
 
+We use `uv <https://docs.astral.sh/uv/>`_ to manage the development environment.
 Install all the relevant python packages with
 
 .. code::
 
     cd /path/to/tsfresh
-    pip install -e ".[testing]"
-    pre-commit install
+    uv sync
+    uv run pre-commit install
 
 
-The last command will dynamically link the tsfresh package which means that changes to the code will directly show up
-for example in your test run.
+``uv sync`` creates a virtual environment in ``.venv`` with tsfresh installed in editable mode, so changes to the code
+directly show up for example in your test run. It also installs the ``dev`` dependency group with all test
+requirements and pre-commit. Dependencies are pinned in ``uv.lock``; after changing the dependencies in
+``pyproject.toml``, update it with ``uv lock``.
+
+If you prefer plain pip (version 25.1 or newer), you can install the same with ``pip install -e . --group dev``.
 
 
 Test framework
@@ -64,30 +69,25 @@ you have to:
 
 .. code::
 
-    pytest
+    uv run pytest
 
 
-To test changes across multiple versions of Python, run:
-
-
-.. code::
-
-    tox -r -p auto
-
-
-This will execute tests for the Python versions specified in `setup.cfg <https://github.com/blue-yonder/tsfresh/blob/main/setup.cfg>`_ using the `envlist` variable. For example, if `envlist` is set to `py37, py38`, the test suite will run for Python 3.7 and 3.8 on the local development platform, assuming the binaries for those versions are available locally. The exact Python microversions (e.g. `3.7.1` vs `3.7.2`) depend on what is installed on the local development machine.
-
-A recommended way to manage multiple Python versions when testing locally is with `pyenv`, which enables organized installation and switching between versions.
-
-In addition to running tests locally, you can also run them in a Dockerized testing environment:
+To test changes with another Python version, pass it to ``uv run``. uv downloads the interpreter if needed:
 
 
 .. code::
 
-   make test-all-testenv
+    uv run --python 3.10 pytest
 
 
-This command will initially take some time. However subsequent invokations will be faster, and testing this way ensures a clean, consistent test environment, regardless of your local setup.
+The supported Python versions are listed in the classifiers of
+`pyproject.toml <https://github.com/blue-yonder/tsfresh/blob/main/pyproject.toml>`_.
+To check that tsfresh still works with the oldest supported versions of its dependencies, run:
+
+
+.. code::
+
+    uv run --python 3.10 --resolution lowest-direct pytest
 
 
 Documentation
@@ -98,9 +98,8 @@ Build the documentation after installing as described above with
 
 .. code::
 
-    pip install -e ".[docs]"
     cd docs
-    make html
+    uv run --extra docs make html
 
 The finished documentation can be found in the docs/_build/html folder.
 
