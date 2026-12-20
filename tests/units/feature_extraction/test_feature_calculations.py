@@ -148,6 +148,12 @@ class FeatureCalculationTestCase(TestCase):
             np.testing.assert_array_equal(_roll(x, shift), np.roll(x, shift))
             np.testing.assert_array_equal(_roll(x, -shift), np.roll(x, -shift))
 
+        empty = np.array([], dtype=np.int64)
+        for shift in (-2, 0, 2):
+            res = _roll(empty, shift)
+            np.testing.assert_array_equal(res, np.roll(empty, shift))
+            self.assertEqual(res.dtype, empty.dtype)
+
     def test___get_length_sequences_where(self):
         self.assertEqualOnAllArrayTypes(
             _get_length_sequences_where,
@@ -1103,6 +1109,13 @@ class FeatureCalculationTestCase(TestCase):
         self.assertEqualOnAllArrayTypes(number_peaks, x, 1, 4)
         self.assertEqualOnAllArrayTypes(number_peaks, x, 0, 5)
         self.assertEqualOnAllArrayTypes(number_peaks, x, 0, 6)
+
+        self.assertEqualOnAllArrayTypes(number_peaks, [], 0, 1)
+        self.assertEqualOnAllArrayTypes(number_peaks, [1, 2], 0, 1)
+
+        for invalid_n in (0, -1):
+            with self.assertRaises(AssertionError):
+                number_peaks(x, invalid_n)
 
     def test_mass_quantile(self):
 

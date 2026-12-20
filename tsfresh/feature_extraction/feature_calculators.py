@@ -95,6 +95,8 @@ def _roll(a, shift):
     """
     if not isinstance(a, np.ndarray):
         a = np.asarray(a)
+    if len(a) == 0:
+        return a.copy()
     idx = shift % len(a)
     return np.concatenate([a[-idx:], a[:-idx]])
 
@@ -1298,6 +1300,10 @@ def number_peaks(x, n):
     :return: the value of this feature
     :return type: float
     """
+    assert n > 0, f"n={n} must be greater than 0"
+    if len(x) <= 2 * n:
+        return 0
+
     x_reduced = x[n:-n]
 
     res = None
