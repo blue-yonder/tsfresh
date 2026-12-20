@@ -1,0 +1,32 @@
+---
+# Runs the tests weekly with the newest versions of all dependencies (ignoring uv.lock),
+# to notice early when a new release of a dependency breaks tsfresh.
+name: Test with newest dependencies
+on:
+  schedule:
+    # Every Monday at 05:00 UTC
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Set up uv and Python 3.13
+      uses: astral-sh/setup-uv@v9.0.0
+      with:
+        python-version: "3.13"
+
+    - name: Install newest dependencies
+      run: |
+        uv sync --upgrade --group test
+        uv pip list
+
+    - name: Test with pytest
+      run: |
+        uv run --no-sync pytest --no-cov tests

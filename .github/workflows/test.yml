@@ -13,37 +13,60 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", 3.11, 3.12, 3.13]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          # setuptools-scm needs the tags to determine the version
+          fetch-depth: 0
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - name: Set up uv and Python ${{ matrix.python-version }}
+        uses: astral-sh/setup-uv@v9.0.0
         with:
           python-version: ${{ matrix.python-version }}
-          cache: 'pip' # caching pip dependencies
+          enable-cache: true
 
       - name: Install dependencies
         run: |
-          # Do all the installations
-          python -m pip install --upgrade pip wheel setuptools
-
-          SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0 pip install ".[testing]"
-
-          # Print out the pip versions for debugging
-          pip list
+          uv sync --locked --group test
+          # Print out the installed versions for debugging
+          uv pip list
 
       - name: Test with pytest
         run: |
-          pytest --junitxml=junit/test-results-${{ matrix.python-version }}-${{ matrix.installation }}.xml --cov-report=xml tests
+          uv run --locked pytest --junitxml=junit/test-results-${{ matrix.python-version }}.xml --cov-report=xml tests
 
       - name: Upload pytest test results
         uses: actions/upload-artifact@v4
         with:
-          name: pytest-results-${{ matrix.python-version }}-${{ matrix.installation }}
-          path: junit/test-results-${{ matrix.python-version }}-${{ matrix.installation }}.xml
+          name: pytest-results-${{ matrix.python-version }}
+          path: junit/test-results-${{ matrix.python-version }}.xml
         # Use always() to always run this step to publish test results when there are test failures
         if: ${{ always() }}
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v3
+
+  test-lowest:
+    name: Test with the lowest supported dependency versions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up uv and Python 3.10
+        uses: astral-sh/setup-uv@v9.0.0
+        with:
+          python-version: "3.10"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: |
+          # Resolve the direct dependencies to the lower bounds in pyproject.toml
+          uv sync --resolution lowest-direct --group test
+          uv pip list
+
+      - name: Test with pytest
+        run: |
+          uv run --no-sync pytest --no-cov tests

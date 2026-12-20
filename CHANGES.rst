@@ -4,6 +4,27 @@ Changelog
 
 tsfresh uses `Semantic Versioning <http://semver.org/>`_
 
+Unreleased
+==========
+- Breaking Change
+    - The ``testing`` extra was removed. The test requirements are now the ``test``
+      dependency group in ``pyproject.toml`` (``uv sync --group test`` or
+      ``pip install --group test``)
+    - The ``matrixprofile`` extra was removed, since ``matrixprofile`` can not be
+      installed on the supported Python versions anymore
+    - Raise the minimum versions of the dependencies to the ones that work with
+      Python 3.10, which are now tested in CI: numpy>=1.23.5, pandas>=1.5,
+      statsmodels>=0.13.2, scikit-learn>=1.1, pywavelets>=1.4, tqdm>=4.62,
+      stumpy>=1.13, requests>=2.25, cloudpickle>=2.0 and dask/distributed>=2022.10.
+      ``patsy`` is no longer a direct dependency.
+- Other
+    - Replace PyScaffold, ``setup.py`` and ``setup.cfg`` by a ``pyproject.toml``
+      using setuptools and setuptools-scm
+    - Use uv for development and in the GitHub Actions, with a committed ``uv.lock``
+      that Dependabot updates monthly
+    - Test the lowest supported dependency versions in CI and the newest ones weekly
+    - Remove the tox and Docker based test environment
+
 Version 0.22.0
 ==============
 - Breaking Change
