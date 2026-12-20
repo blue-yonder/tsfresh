@@ -1513,6 +1513,7 @@ def ar_coefficient(x, param):
     for parameter_combination in param:
         k = parameter_combination["k"]
         p = parameter_combination["coeff"]
+        assert p >= 0, f"Coefficients must be positive or zero. Found {p}"
 
         column_name = f"coeff_{p}__k_{k}"
 
