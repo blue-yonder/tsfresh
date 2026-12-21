@@ -1844,6 +1844,26 @@ class FeatureCalculationTestCase(TestCase):
             [0.5, 2, 5],
         )
 
+    def test__aggregate_on_chunks_on_all_array_types(self):
+        def aggregate(x, f_agg, chunk_len):
+            return _aggregate_on_chunks(x, f_agg, chunk_len)
+
+        x = [0, 1, 2, 3, 5, -2]
+        for f_agg, expected in [
+            ("max", [1, 3, 5]),
+            ("min", [0, 2, -2]),
+            ("mean", [0.5, 2.5, 1.5]),
+            ("median", [0.5, 2.5, 1.5]),
+        ]:
+            self.assertAlmostEqualOnAllArrayTypes(
+                aggregate, x, expected, f_agg=f_agg, chunk_len=2
+            )
+
+    def test_agg_linear_trend_median_on_numpy_array(self):
+        param = [{"attr": "slope", "chunk_len": 3, "f_agg": "median"}]
+        res = dict(agg_linear_trend(np.arange(9.0), param))
+        self.assertAlmostEqual(res['attr_"slope"__chunk_len_3__f_agg_"median"'], 3.0)
+
     def test_agg_linear_trend(self):
         x = pd.Series(range(9), index=range(9))
         param = [
