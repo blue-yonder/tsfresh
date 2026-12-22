@@ -145,6 +145,16 @@ class RollingTestCase(TestCase):
             n_jobs=0,
         )
 
+    def test_input_is_not_modified(self):
+        df = pd.DataFrame({"id": [1, 1, 1], "a": [1.0, 2.0, 3.0]})
+        expected = df.copy()
+
+        dataframe_functions.roll_time_series(
+            df, column_id="id", n_jobs=0, disable_progressbar=True
+        )
+
+        assert_frame_equal(df, expected)
+
     def test_positive_rolling(self):
         first_class = pd.DataFrame(
             {"a": [1, 2, 3, 4], "b": [5, 6, 7, 8], "time": range(4)}
@@ -1563,6 +1573,14 @@ class GetIDsTestCase(TestCase):
 
 
 class AddSubIdTestCase(TestCase):
+    def test_input_is_not_modified(self):
+        dataframe = pd.DataFrame({"id": [7, 7, 7], "a": [1.0, 2.0, 3.0]})
+        expected = dataframe.copy()
+
+        dataframe_functions.add_sub_time_series_index(dataframe, 2)
+
+        assert_frame_equal(dataframe, expected)
+
     def test_no_parameters(self):
         dataframe = pd.DataFrame({"value": [1, 2, 3, 4, 5, 6, 7, 8, 9]})
         extended_dataframe = dataframe_functions.add_sub_time_series_index(dataframe, 2)

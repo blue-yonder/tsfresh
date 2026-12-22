@@ -559,7 +559,7 @@ def roll_time_series(
 
     # Todo: not default for columns_sort to be None
     if column_sort is None:
-        df["sort"] = range(df.shape[0])
+        df = df.assign(sort=range(df.shape[0]))
 
     grouped_data = df.groupby(grouper)
     prediction_steps = grouped_data.count().max().max()
@@ -782,7 +782,8 @@ def add_sub_time_series_index(
         except TypeError:
             df = df.groupby(grouper, group_keys=False).apply(_add_id_column)
     else:
-        df = _add_id_column(df)
+        # copy: _add_id_column must not write into the frame of the caller
+        df = _add_id_column(df.copy())
 
     if column_sort:
         df = df.sort_values(column_sort)
