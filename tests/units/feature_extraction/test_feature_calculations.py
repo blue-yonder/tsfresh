@@ -292,6 +292,11 @@ class FeatureCalculationTestCase(TestCase):
         self.assertAlmostEqual(res[1][1], expected_res[1][1], places=4)
         self.assertIsNaN(res[2][1])
 
+        # Requesting lag zero alone should give the same result.
+        self.assertEqualOnAllArrayTypes(
+            partial_autocorrelation, x, [("lag_0", 1.0)], param=[{"lag": 0}]
+        )
+
         # Linear signal
         param = [{"lag": lag} for lag in range(10)]
         x = np.linspace(0, 1, 3000)
@@ -328,6 +333,13 @@ class FeatureCalculationTestCase(TestCase):
 
         # Some pathological cases
         param = [{"lag": lag} for lag in range(10)]
+        # Only lag zero is available for two or three samples.
+        for short_series in ([1, 2], [1, 2, 1]):
+            res = partial_autocorrelation(short_series, param=param)
+            self.assertEqual(res[0], ("lag_0", 1.0))
+            for _, lag_val in res[1:]:
+                self.assertIsNaN(lag_val)
+
         # List of length 1
         res = partial_autocorrelation([1], param=param)
         for lag_no, lag_val in res:

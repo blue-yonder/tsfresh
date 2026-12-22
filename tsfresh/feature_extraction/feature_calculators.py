@@ -518,6 +518,12 @@ def partial_autocorrelation(x, param):
         if max_lag > 0:
             pacf_coeffs = list(pacf(x, method="ld", nlags=max_lag))
             pacf_coeffs = pacf_coeffs + [np.nan] * max(0, (max_demanded_lag - max_lag))
+        elif max_lag == 0:
+            # Match statsmodels at lag zero even when no positive lag is computed.
+            return [
+                (f"lag_{lag['lag']}", 1.0 if lag["lag"] == 0 else np.nan)
+                for lag in param
+            ]
         else:
             pacf_coeffs = [np.nan] * (max_demanded_lag + 1)
 
