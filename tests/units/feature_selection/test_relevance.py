@@ -145,6 +145,17 @@ class TestCalculateRelevanceTable:
                 "or add other features."
             ) in [str(warning.message) for warning in record]
 
+    def test_numpy_target_is_aligned_by_position(self):
+        X = pd.DataFrame(
+            {"feature": np.arange(20.0)}, index=np.random.RandomState(0).permutation(20)
+        )
+        y = pd.Series(np.arange(20) >= 10, index=X.index)
+
+        pd.testing.assert_frame_equal(
+            calculate_relevance_table(X, y.to_numpy()),
+            calculate_relevance_table(X, y),
+        )
+
     def test_multiclass_requires_classification(self, X, y_real):
         with pytest.raises(AssertionError):
             calculate_relevance_table(X, y_real, multiclass=True, ml_task="regression")

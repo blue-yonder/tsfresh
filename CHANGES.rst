@@ -24,6 +24,9 @@ Unreleased
       that Dependabot updates monthly
     - Test the lowest supported dependency versions in CI and the newest ones weekly
     - Remove the tox and Docker based test environment
+- Bugfixes
+    - ``calculate_relevance_table`` accepts a numpy array as target, matched to the
+      rows of ``X`` by position (#966)
 
 Version 0.22.0
 ==============

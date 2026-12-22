@@ -159,6 +159,10 @@ def calculate_relevance_table(
     :rtype: pandas.DataFrame
     """
 
+    # A numpy target has no index: its values are in the same order as the rows of X
+    if isinstance(y, np.ndarray):
+        y = pd.Series(y, index=X.index)
+
     # Make sure X and y both have the exact same indices
     y = y.sort_index()
     X = X.sort_index()
