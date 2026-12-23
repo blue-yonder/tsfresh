@@ -354,8 +354,8 @@ def infer_ml_task(y):
     """
     Infer the machine learning task to select for.
     The result will be either `'regression'` or `'classification'`.
-    If the target vector only consists of integer typed values or objects, we assume the task is `'classification'`.
-    Else `'regression'`.
+    If the target vector only consists of boolean, integer (signed or unsigned) typed values or objects, we assume
+    the task is `'classification'`. Else `'regression'`.
 
     :param y: The target vector y.
     :type y: pandas.Series
@@ -363,7 +363,8 @@ def infer_ml_task(y):
     :rtype: str
     """
     if (
-        y.dtype.kind in np.typecodes["AllInteger"]
+        # dtype kinds: boolean, signed integer, unsigned integer
+        y.dtype.kind in "biu"
         or y.dtype == object
         or isinstance(y.dtype, pd.StringDtype)
     ):
