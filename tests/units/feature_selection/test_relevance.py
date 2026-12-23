@@ -22,6 +22,18 @@ class TestInferMLTask:
         y = pd.Series([1, 2, 3])
         assert "classification" == infer_ml_task(y)
 
+    @pytest.mark.parametrize(
+        "dtype", ["uint8", "uint16", "uint32", "uint64", "UInt8", "UInt64"]
+    )
+    def test_infers_classification_for_unsigned_integer_target(self, dtype):
+        y = pd.Series([1, 2, 3], dtype=dtype)
+        assert "classification" == infer_ml_task(y)
+
+    @pytest.mark.parametrize("dtype", ["int8", "int16", "int32", "int64", "Int64"])
+    def test_infers_classification_for_signed_integer_target(self, dtype):
+        y = pd.Series([1, 2, 3], dtype=dtype)
+        assert "classification" == infer_ml_task(y)
+
     def test_infers_classification_for_boolean_target(self):
         y = pd.Series([True, False, False])
         assert "classification" == infer_ml_task(y)
@@ -185,6 +197,23 @@ class TestCalculateRelevanceTable:
         # y_multi != 0 it will not pass the Mann-Whitney U test under a one vs. rest scheme for that class
         assert relevance_table.loc["relevant_2", "n_significant"] == 2
         assert relevance_table.loc["relevant_0", "n_significant"] == 0
+
+    def test_unsigned_integer_target_is_classification(self, y_multi):
+        # The feature only separates the middle class. It is not monotone in the
+        # target, so it is found by the classification tests, but not by the
+        # regression test.
+        rng = np.random.RandomState(42)
+        X = pd.DataFrame({"feature": rng.normal(size=300)})
+        X.loc[y_multi == 1, "feature"] += 5
+
+        assert y_multi.dtype == np.uint8
+        relevance_unsigned = calculate_relevance_table(X, y_multi, n_jobs=0)
+        relevance_signed = calculate_relevance_table(
+            X, y_multi.astype(np.int64), n_jobs=0
+        )
+
+        assert relevance_unsigned.loc["feature", "relevant"]
+        pd.testing.assert_frame_equal(relevance_unsigned, relevance_signed)
 
 
 class TestCombineRelevanceTables:
