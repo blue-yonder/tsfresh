@@ -122,6 +122,31 @@ class TestSettingsObject(TestCase):
         )
         assert_frame_equal(X_org.sort_index(), X_new.sort_index())
 
+    def test_from_columns_correct_for_numpy_queries(self):
+        df = pd.DataFrame({"value": np.sin(np.arange(50)), "id": 1})
+        queries = [np.array([1, 2, 3.0]), np.array([1, 2, 3 + 1e-10])]
+        X_org = extract_features(
+            df,
+            default_fc_parameters={
+                "query_similarity_count": [
+                    {"query": query, "threshold": 1.0} for query in queries
+                ]
+            },
+            column_id="id",
+            column_value="value",
+            n_jobs=0,
+        )
+        assert X_org.shape == (1, 2)
+
+        X_new = extract_features(
+            df,
+            kind_to_fc_parameters=from_columns(X_org),
+            column_id="id",
+            column_value="value",
+            n_jobs=0,
+        )
+        assert_frame_equal(X_org, X_new)
+
     def test_from_columns_ignores_columns(self):
 
         tsn = "TEST_TIME_SERIES"

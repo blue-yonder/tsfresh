@@ -65,6 +65,9 @@ def convert_to_output_format(param):
     def add_parenthesis_if_string_value(x):
         if isinstance(x, str):
             return '"' + str(x) + '"'
+        elif isinstance(x, np.ndarray):
+            # numpy rounds and shortens arrays when printing them
+            return str(x.tolist())
         else:
             return str(x)
 
