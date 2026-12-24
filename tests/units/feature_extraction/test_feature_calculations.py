@@ -532,6 +532,39 @@ class FeatureCalculationTestCase(TestCase):
             result.loc[0, "sample__cid_ce__normalize_False"], math.sqrt(3)
         )
 
+    def test_integer_second_derivative(self):
+        # The arithmetic for these values overflows or fails in their dtype
+        for values, expected in [
+            (np.array([10, 9, 7, 7, 3], dtype=np.uint8), -0.5),
+            (np.array([100, -100, 120, -120, 110], dtype=np.int8), 430 / 6),
+            (np.array([True, False, True, True, True]), 1 / 6),
+        ]:
+            self.assertAlmostEqualOnAllArrayTypes(
+                mean_second_derivative_central, values, expected
+            )
+
+    def test_integer_nonlinear_features(self):
+        # Products of these values overflow their integer dtype
+        values = np.array([100, -100, 120, -120, 110], dtype=np.int8)
+        self.assertAlmostEqualOnAllArrayTypes(c3, values, -448000.0, 1)
+        self.assertAlmostEqualOnAllArrayTypes(
+            time_reversal_asymmetry_statistic, values, 364000 / 3, 1
+        )
+
+    def test_integer_friedrich_coefficients(self):
+        # np.diff on unsigned values wraps around at negative steps
+        values = (120 + 100 * np.sin(np.linspace(0, 20, 300))).round()
+        param = [{"m": 3, "r": 30, "coeff": 3}]
+        unsigned = values.astype(np.uint8)
+        self.assertAlmostEqual(
+            dict(friedrich_coefficients(unsigned, param))["coeff_3__m_3__r_30"],
+            dict(friedrich_coefficients(values, param))["coeff_3__m_3__r_30"],
+        )
+        self.assertAlmostEqual(
+            max_langevin_fixed_point(unsigned, 3, 30),
+            max_langevin_fixed_point(values, 3, 30),
+        )
+
     def test_cid_ce(self):
         self.assertEqualOnAllArrayTypes(cid_ce, [1, 1, 1], 0, normalize=True)
         self.assertEqualOnAllArrayTypes(cid_ce, [0, 4], 2, normalize=True)

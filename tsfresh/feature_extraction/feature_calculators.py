@@ -183,6 +183,7 @@ def _estimate_friedrich_coefficients(x, m, r):
     """
     assert m > 0, f"Order of polynomial need to be positive integer, found {m}"
 
+    x = _promote_integer_input(x)
     df = pd.DataFrame({"signal": x[:-1], "delta": np.diff(x)})
     try:
         df["quantiles"] = pd.qcut(df.signal, r)
@@ -664,8 +665,11 @@ def mean_change(x):
     :return: the value of this feature
     :return type: float
     """
-    x = _promote_integer_input(np.asarray(x))
-    return (x[-1] - x[0]) / (len(x) - 1) if len(x) > 1 else np.nan
+    x = np.asarray(x)
+    if len(x) <= 1:
+        return np.nan
+    endpoints = _promote_integer_input(x[[0, -1]])
+    return (endpoints[1] - endpoints[0]) / (len(x) - 1)
 
 
 @set_property("fctype", "simple")
@@ -683,7 +687,10 @@ def mean_second_derivative_central(x):
     :return type: float
     """
     x = np.asarray(x)
-    return (x[-1] - x[-2] - x[1] + x[0]) / (2 * (len(x) - 2)) if len(x) > 2 else np.nan
+    if len(x) <= 2:
+        return np.nan
+    values = _promote_integer_input(x[[0, 1, -2, -1]])
+    return (values[3] - values[2] - values[1] + values[0]) / (2 * (len(x) - 2))
 
 
 @set_property("fctype", "simple")
@@ -1621,6 +1628,7 @@ def time_reversal_asymmetry_statistic(x, lag):
     if 2 * lag >= n:
         return 0.0
 
+    x = _promote_integer_input(x)
     one_lag = _roll(x, -lag)
     two_lag = _roll(x, 2 * -lag)
     return np.mean((two_lag * two_lag * one_lag - one_lag * x * x)[0 : (n - 2 * lag)])
@@ -1666,6 +1674,7 @@ def c3(x, lag):
     if 2 * lag >= n:
         return 0.0
 
+    x = _promote_integer_input(x)
     return np.mean((_roll(x, 2 * -lag) * _roll(x, -lag) * x)[0 : (n - 2 * lag)])
 
 
