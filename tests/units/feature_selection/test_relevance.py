@@ -22,6 +22,11 @@ class TestInferMLTask:
         y = pd.Series([1, 2, 3])
         assert "classification" == infer_ml_task(y)
 
+    @pytest.mark.parametrize("values", [["a", "b", "c"], [1, 2, 3], [0.5, 1.5, 2.5]])
+    def test_infers_classification_for_categorical_target(self, values):
+        y = pd.Series(values, dtype="category")
+        assert "classification" == infer_ml_task(y)
+
     def test_infers_classification_for_boolean_target(self):
         y = pd.Series([True, False, False])
         assert "classification" == infer_ml_task(y)
@@ -144,6 +149,26 @@ class TestCalculateRelevanceTable:
                 "to the maximal percentage of irrelevant features, consider using an higher fdr level "
                 "or add other features."
             ) in [str(warning.message) for warning in record]
+
+    @pytest.mark.parametrize("multiclass", [False, True])
+    def test_categorical_target_gives_same_result_as_strings(self, multiclass):
+        labels = pd.Series(["low", "mid", "high"] * 20)
+        X = pd.DataFrame(
+            {
+                "relevant": labels.map({"low": 0, "mid": 10, "high": 20})
+                + np.arange(60) / 60,
+                "irrelevant": np.arange(60) % 7,
+            }
+        )
+
+        pd.testing.assert_frame_equal(
+            calculate_relevance_table(
+                X, labels.astype("category"), multiclass=multiclass, n_jobs=0
+            ),
+            calculate_relevance_table(
+                X, labels.astype(object), multiclass=multiclass, n_jobs=0
+            ),
+        )
 
     def test_multiclass_requires_classification(self, X, y_real):
         with pytest.raises(AssertionError):
