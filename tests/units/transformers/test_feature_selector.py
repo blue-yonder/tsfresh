@@ -220,6 +220,29 @@ class FeatureSelectorTestCase(TestCase):
         self.assertEqual(selector.p_values.shape, (2,))
         self.assertEqual(selector.feature_importances_.shape, (2,))
 
+    def test_multiclass_importance_names_keep_class_labels(self):
+        rng = np.random.default_rng(42)
+        y = pd.Series(["apple", "pea", "versicolor"] * 50)
+        X = pd.DataFrame({"rel": y.map(len), "irr": rng.normal(size=len(y))})
+        X["rel"] += rng.normal(size=len(y))
+
+        selector = FeatureSelector(
+            multiclass=True, ml_task="classification", multiclass_p_values="all"
+        )
+        selector.fit(X, y)
+
+        assert set(selector.feature_importances_.columns) == {
+            "importance_apple",
+            "importance_pea",
+            "importance_versicolor",
+        }
+        for label in y.unique():
+            pd.testing.assert_series_equal(
+                selector.feature_importances_[f"importance_{label}"],
+                1.0 - selector.p_values[f"p_value_{label}"],
+                check_names=False,
+            )
+
     def test_multiclass_max_avg_p_values(self):
         y0 = np.zeros(100)
         y1 = np.repeat(1, 100)
