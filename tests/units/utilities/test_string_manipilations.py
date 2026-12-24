@@ -4,6 +4,8 @@
 
 from unittest import TestCase
 
+import numpy as np
+
 from tsfresh.utilities.string_manipulation import convert_to_output_format
 
 
@@ -20,6 +22,15 @@ class StringUtilities(TestCase):
         out = convert_to_output_format({"list": ["a", "b", "c"]})
         expected_out = "list_['a', 'b', 'c']"
         self.assertEqual(out, expected_out)
+
+    def test_convert_to_output_format_numpy_array(self):
+        out = convert_to_output_format({"query": np.array([1.0, 2.5, 3.0])})
+        self.assertEqual(out, "query_[1.0, 2.5, 3.0]")
+
+        # numpy rounds and shortens arrays when printing them
+        for array in [np.array([1, 2, 3 + 1e-10]), np.arange(2000)]:
+            out = convert_to_output_format({"query": array})
+            self.assertEqual(out, f"query_{array.tolist()}")
 
     def test_convert_to_output_format_wrong_order(self):
         out = convert_to_output_format({"width": 1, "coeff": "a"})
