@@ -170,6 +170,16 @@ class FeatureSelectorTestCase(TestCase):
             selector.p_values, 1.0 - selector.feature_importances_
         )
 
+    def test_multiclass_all_constant_features(self):
+        X = pd.DataFrame({"constant": [1] * 6})
+        y = pd.Series([0, 1, 2] * 2)
+
+        selector = FeatureSelector(multiclass=True, n_jobs=0).fit(X, y)
+
+        self.assertEqual(selector.relevant_features, [])
+        np.testing.assert_array_equal(selector.feature_importances_, [0.0])
+        self.assertEqual(selector.transform(X).shape, (len(X), 0))
+
     def test_multiclass_relevant_features_selected(self):
         y0 = np.zeros(100)
         y1 = np.repeat(1, 100)
