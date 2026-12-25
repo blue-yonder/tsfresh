@@ -162,6 +162,17 @@ class TestCalculateRelevanceTable:
 
         assert len(relevance_table.columns) == 10
 
+    def test_multiclass_constant_features(self):
+        y = pd.Series([0, 1, 2] * 4)
+        X = pd.DataFrame({"constant": np.ones(len(y))})
+        table = calculate_relevance_table(X, y, multiclass=True, n_jobs=0)
+
+        # The same feature should have the same statistics in a mixed table.
+        mixed = calculate_relevance_table(
+            X.assign(real=np.arange(len(y)), binary=y % 2), y, multiclass=True, n_jobs=0
+        )
+        pd.testing.assert_frame_equal(table, mixed.loc[["constant"]])
+
     def test_multiclass_correct_features_relevant(self, y_multi):
         X_multi = pd.DataFrame()
         X_multi["relevant_0"] = np.concatenate([np.zeros(298), np.array([0.01, -0.01])])

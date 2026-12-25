@@ -214,7 +214,15 @@ def calculate_relevance_table(
         table_binary = relevance_table[relevance_table.type == "binary"].copy()
 
         table_const = relevance_table[relevance_table.type == "constant"].copy()
-        table_const["p_value"] = np.nan
+        # Keep the per-class columns even when all features are constant
+        # and we return before running any significance tests.
+        if multiclass:
+            for label in y.unique():
+                table_const["p_value_" + str(label)] = np.nan
+                table_const["relevant_" + str(label)] = False
+            table_const["n_significant"] = 0
+        else:
+            table_const["p_value"] = np.nan
         table_const["relevant"] = False
 
         if not table_const.empty:
@@ -300,13 +308,6 @@ def calculate_relevance_table(
             pool.close()
             pool.terminate()
             pool.join()
-
-        # set constant features to be irrelevant for all classes in multiclass case
-        if multiclass:
-            for column in relevance_table.filter(regex="^relevant_", axis=1).columns:
-                table_const[column] = False
-            table_const["n_significant"] = 0
-            table_const.drop(columns=["p_value"], inplace=True)
 
         relevance_table = pd.concat([relevance_table, table_const], axis=0)
 
