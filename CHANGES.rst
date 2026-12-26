@@ -24,6 +24,9 @@ Unreleased
       that Dependabot updates monthly
     - Test the lowest supported dependency versions in CI and the newest ones weekly
     - Remove the tox and Docker based test environment
+- Bugfixes:
+    - ``roll_time_series`` no longer raises a ``TypeError`` for a string ``column_sort``
+      with pandas >= 3
 
 Version 0.22.0
 ==============

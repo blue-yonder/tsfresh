@@ -537,7 +537,9 @@ def roll_time_series(
 
         df = df.sort_values(column_sort)
 
-        if df[column_sort].dtype != object:
+        # pandas >= 3 stores strings as StringDtype instead of object
+        sort_dtype = df[column_sort].dtype
+        if sort_dtype != object and not isinstance(sort_dtype, pd.StringDtype):
             # if rolling is enabled, the data should be uniformly sampled in this column
             # Build the differences between consecutive time sort values
 
