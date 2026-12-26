@@ -1036,6 +1036,22 @@ class RollingTestCase(TestCase):
         self.assertListEqual(list(df["a"].values), correct_values_a)
         self.assertListEqual(list(df["b"].values), correct_values_b)
 
+    def test_string_sort_column(self):
+        df = pd.DataFrame(
+            {"id": [1, 1], "time": ["2024-01-01", "2024-01-02"], "a": [1.0, 2.0]}
+        )
+
+        for dtype in ["object", "string"]:
+            rolled = dataframe_functions.roll_time_series(
+                df.astype({"time": dtype}),
+                column_id="id",
+                column_sort="time",
+                n_jobs=0,
+                disable_progressbar=True,
+            )
+
+            self.assertEqual(list(rolled["a"]), [1.0, 1.0, 2.0])
+
 
 class CheckForNanTestCase(TestCase):
     def test_all_columns(self):
