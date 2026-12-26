@@ -67,21 +67,21 @@ and end up with a pandas.DataFrame `timeseries` having the following shape
 The first column is the DataFrame index and has no meaning here.
 There are six different time series (`F_x`, `F_y`, `F_z`, `T_x`, `T_y`, `T_z`) for the different sensors. The different robots are denoted by the ids column.
 
-On the other hand, ``y`` contains the information which robot `id` reported a failure and which not:
+On the other hand, ``y`` contains for each robot `id` whether it worked normally (``True``) or reported a failure (``False``):
 
-+---+---+
-| 1 | 0 |
-+---+---+
-| 2 | 0 |
-+---+---+
-| 3 | 0 |
-+---+---+
-| 4 | 0 |
-+---+---+
-| 5 | 0 |
-+---+---+
-|...|...|
-+---+---+
++---+------+
+| 1 | True |
++---+------+
+| 2 | True |
++---+------+
+| 3 | True |
++---+------+
+| 4 | True |
++---+------+
+| 5 | True |
++---+------+
+|...| ...  |
++---+------+
 
 Here, for the samples with ids 1 to 5 no failure was reported.
 
@@ -90,7 +90,7 @@ In the following we illustrate the time series of the sample id 3 reporting no f
 .. code:: python
 
     import matplotlib.pyplot as plt
-    timeseries[timeseries['id'] == 3].plot(subplots=True, sharex=True, figsize=(10,10))
+    timeseries[timeseries['id'] == 3].drop(columns='id').plot(x='time', subplots=True, figsize=(10,10))
     plt.show()
 
 .. image:: ../images/ts_example_robot_failures_nofail.png
@@ -102,7 +102,7 @@ And for id 20 reporting a failure:
 
 .. code:: python
 
-    timeseries[timeseries['id'] == 20].plot(subplots=True, sharex=True, figsize=(10,10))
+    timeseries[timeseries['id'] == 20].drop(columns='id').plot(x='time', subplots=True, figsize=(10,10))
     plt.show()
 
 .. image:: ../images/ts_example_robot_failures_fail.png
@@ -113,7 +113,7 @@ You can already see some differences by eye - but for successful machine learnin
 numbers.
 
 For this, tsfresh comes into place.
-It allows us to automatically extract over 1200 features from those six different time series for each robot.
+It allows us to automatically extract more than 4700 features from those six different time series for each robot.
 
 For extracting all features, we do:
 
@@ -122,7 +122,7 @@ For extracting all features, we do:
     from tsfresh import extract_features
     extracted_features = extract_features(timeseries, column_id="id", column_sort="time")
 
-You end up with the DataFrame `extracted_features` with more than 1200 different extracted features.
+You end up with the DataFrame `extracted_features` with more than 4700 different extracted features.
 We will now first, remove all ``NaN`` values (which were created by feature calculators that can not be used on the
 given data, e.g., because the statistics are too low), and then select only the relevant features:
 
@@ -135,7 +135,7 @@ given data, e.g., because the statistics are too low), and then select only the 
     features_filtered = select_features(extracted_features, y)
 
 
-Only around 300 features were classified as relevant enough.
+Only around 700 features were classified as relevant enough.
 
 Further, you can even perform the extraction, imputing and filtering at the same time with the
 :func:`tsfresh.extract_relevant_features` function:
