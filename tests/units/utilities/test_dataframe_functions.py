@@ -1485,6 +1485,56 @@ class MakeForecastingFrameTestCase(TestCase):
         )
         assert_series_equal(y, expected_y)
 
+    def test_make_forecasting_frame_negative_rolling(self):
+        df, y = dataframe_functions.make_forecasting_frame(
+            x=np.arange(6), kind="test", max_timeshift=2, rolling_direction=-1
+        )
+
+        expected_y = pd.Series(
+            data=[0, 1, 2, 3, 4],
+            index=[("id", i) for i in range(5)],
+            name="value",
+        )
+        assert_series_equal(y, expected_y)
+        self.assertEqual(
+            df.groupby("id")["value"].apply(list).to_dict(),
+            {
+                ("id", 0): [1, 2],
+                ("id", 1): [2, 3],
+                ("id", 2): [3, 4],
+                ("id", 3): [4, 5],
+                ("id", 4): [5],
+            },
+        )
+        self.assertEqual(set(df["id"]), set(y.index))
+
+    def test_make_forecasting_frame_negative_rolling_with_stride_and_min_timeshift(
+        self,
+    ):
+        t_index = pd.date_range("2011-01-01", periods=6, freq="h")
+        df, y = dataframe_functions.make_forecasting_frame(
+            x=pd.Series(data=range(6), index=t_index),
+            kind="test",
+            max_timeshift=2,
+            rolling_direction=-2,
+            min_timeshift=2,
+        )
+
+        expected_y = pd.Series(
+            data=[0, 2],
+            index=[("id", t_index[0]), ("id", t_index[2])],
+            name="value",
+        )
+        assert_series_equal(y, expected_y)
+        self.assertEqual(
+            df.groupby("id")["time"].apply(list).to_dict(),
+            {
+                ("id", t_index[0]): [t_index[1], t_index[2]],
+                ("id", t_index[2]): [t_index[3], t_index[4]],
+            },
+        )
+        self.assertEqual(set(df["id"]), set(y.index))
+
     def test_make_forecasting_frame_feature_extraction(self):
         t_index = pd.date_range("1/1/2011", periods=4, freq="h")
         df, y = dataframe_functions.make_forecasting_frame(

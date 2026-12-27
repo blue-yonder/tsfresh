@@ -616,8 +616,8 @@ def make_forecasting_frame(x, kind, max_timeshift, rolling_direction, min_timesh
     Takes a singular time series x and constructs a DataFrame df and target vector y that can be used for a time series
     forecasting task.
 
-    The returned df will contain, for every time stamp in x, the last max_timeshift data points as a new
-    time series, such can be used to fit a time series forecasting model.
+    The returned df will contain, for each eligible time stamp in x, up to max_timeshift observations as a new
+    time series, which can be used to fit a time series forecasting model.
 
     See :ref:`forecasting-label` for a detailed description of the rolling process and how the feature matrix and target
     vector are derived.
@@ -626,6 +626,11 @@ def make_forecasting_frame(x, kind, max_timeshift, rolling_direction, min_timesh
     from :ref:`data-formats-label`.
 
     When x is a pandas.Series, the index will be used as id.
+
+    With positive rolling, each window contains observations before its target.
+    With negative rolling, each window contains observations after its target
+    (for reverse-time prediction). In either direction, the target itself is
+    excluded from the window.
 
     :param x: the singular time series
     :type x: np.array or pd.Series
@@ -660,22 +665,19 @@ def make_forecasting_frame(x, kind, max_timeshift, rolling_direction, min_timesh
         min_timeshift=min_timeshift,
     )
 
-    # drop the rows which should actually be predicted
-    def mask_first(x):
-        """
-        this mask returns an array of 1s where the last entry is a 0
-        """
-        result = np.ones(len(x))
-        result[-1] = 0
+    # The window ID refers to the last observation for positive rolling
+    # and the first observation for negative rolling. Exclude that target.
+    def mask_target(x):
+        result = np.ones(len(x), dtype=bool)
+        result[-1 if rolling_direction > 0 else 0] = False
         return result
 
-    mask = df_shift.groupby(["id"])["id"].transform(mask_first).astype(bool)
+    mask = df_shift.groupby(["id"])["id"].transform(mask_target).astype(bool)
     df_shift = df_shift[mask]
 
-    # Now create the target vector out of the values
-    # of the input series - not including the first one
-    # (as there is nothing to forecast from)
-    y = df["value"][1:]
+    # Start with all targets; the remaining window IDs determine which
+    # observations have a non-empty input window in either direction.
+    y = df["value"].copy()
 
     # make sure that the format is the same as the
     # df_shift index
