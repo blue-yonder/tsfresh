@@ -438,8 +438,10 @@ class DaskTsAdapter(TsData):
         """
         results = results.reset_index(drop=True).persist()
         results = results.categorize(columns=["variable"])
+        # There is exactly one value per id and variable. Use "first" and not "sum",
+        # because the sum of a single NaN is 0.
         feature_table = results.pivot_table(
-            index=self.column_id, columns="variable", values="value", aggfunc="sum"
+            index=self.column_id, columns="variable", values="value", aggfunc="first"
         )
 
         return feature_table

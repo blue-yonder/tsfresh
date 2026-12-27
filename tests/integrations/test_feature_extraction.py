@@ -4,6 +4,7 @@
 from unittest import TestCase
 
 import dask.dataframe as dd
+import numpy as np
 import pandas as pd
 
 from tsfresh import extract_features, extract_relevant_features
@@ -187,6 +188,36 @@ class FeatureExtractionTestCase(TestCase):
         self.assertAlmostEqual(X.loc["5", "value__mean"], 5.516e-05, 4)
         self.assertIn("11", X.index)
         self.assertEqual(X.shape, (100, 10))
+
+    def test_dask_keeps_nan(self):
+        # The series with id 1 is too short for the second feature,
+        # and all series are too short for the third one
+        df = pd.DataFrame(
+            {
+                "id": [1] * 3 + [2] * 10,
+                "time": [*range(3), *range(10)],
+                "value": [1, 3, 2, 5, 1, 4, 2, 8, 5, 7, 1, 3, 6],
+            }
+        )
+        settings = {
+            "column_id": "id",
+            "column_sort": "time",
+            "default_fc_parameters": {
+                "mean": None,
+                "autocorrelation": [{"lag": 5}, {"lag": 50}],
+            },
+        }
+
+        X_pandas = extract_features(df, n_jobs=0, **settings)
+        self.assertEqual(X_pandas.isna().sum().sum(), 3)
+
+        for npartitions in [1, 2]:
+            X_dask = extract_features(
+                dd.from_pandas(df, npartitions=npartitions), **settings
+            ).compute()
+            self.assertCountEqual(X_dask.columns, X_pandas.columns)
+            X_dask = X_dask.loc[X_pandas.index, X_pandas.columns]
+            np.testing.assert_allclose(X_dask.to_numpy(), X_pandas.to_numpy())
 
     def test_dask_no_pivot(self):
         df = dd.from_pandas(self.df, npartitions=1)
