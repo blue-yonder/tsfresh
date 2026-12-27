@@ -151,6 +151,11 @@ def extract_features(
     elif default_fc_parameters is None and kind_to_fc_parameters is not None:
         default_fc_parameters = {}
 
+    if kind_to_fc_parameters is not None:
+        kind_to_fc_parameters = {
+            str(kind): parameters for kind, parameters in kind_to_fc_parameters.items()
+        }
+
     # If requested, do profiling (advanced feature)
     if profile:
         profiler = profiling.start_profiling()
@@ -330,6 +335,8 @@ def _do_extraction_on_chunk(
     :return: A list of calculated features.
     """
     sample_id, kind, data = chunk
+    # The kinds are strings in the settings, as they are in the feature names
+    kind = str(kind)
     if kind_to_fc_parameters and kind in kind_to_fc_parameters:
         fc_parameters = kind_to_fc_parameters[kind]
     else:

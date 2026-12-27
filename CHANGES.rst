@@ -24,6 +24,10 @@ Unreleased
       that Dependabot updates monthly
     - Test the lowest supported dependency versions in CI and the newest ones weekly
     - Remove the tox and Docker based test environment
+- Bugfixes/Typos/Documentation:
+    - ``kind_to_fc_parameters`` now also works with kinds that are not strings, such as
+      integer column names. Settings from ``from_columns`` were ignored for wide data,
+      and settings with integer keys for the other formats
 
 Version 0.22.0
 ==============
