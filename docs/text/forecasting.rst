@@ -187,6 +187,8 @@ For a one-step-ahead forecast of ``y``, pair the features with the next observat
 For a single series in time order, :func:`tsfresh.utilities.dataframe_functions.make_forecasting_frame` can pair windows and targets for you.
 With ``rolling_direction=1``, each returned window ends just before its target observation.
 The window ID includes the target time, and the target vector is indexed by that same ID.
+For reverse-time prediction, a negative rolling direction instead creates input windows after each target,
+while still excluding the target itself. Do not use these future observations for ordinary forward forecasting.
 This process is visualized in the following figure.
 It shows how the purple, rolled sub-timeseries are used as base for the construction of the feature matrix *X*
 (if *f* is the `extract_features` function).
