@@ -1182,19 +1182,25 @@ def fft_aggregated(x, param):
         "kurtosis",
     }, 'Attribute must be "centroid", "variance", "skew", "kurtosis"'
 
-    def get_moment(y, moment):
+    def get_moment(y, moment, center=0):
         """
-        Returns the (non centered) moment of the distribution y:
-        E[y**moment] = \\sum_i[index(y_i)^moment * y_i] / \\sum_i[y_i]
+        Return a weighted moment of the frequency bins about the given center.
+        Center the bins before exponentiation to avoid subtracting nearly equal
+        raw moments for spectra concentrated at high frequencies.
 
         :param y: the discrete distribution from which one wants to calculate the moment
         :type y: pandas.Series or np.array
         :param moment: the moment one wants to calculate (choose 1,2,3, ... )
         :type moment: int
+        :param center: frequency about which to calculate the moment
+        :type center: float
         :return: the moment requested
         :return type: float
         """
-        return y.dot(np.arange(len(y), dtype=float) ** moment) / y.sum()
+        # A float32 total can round away bins included in the weighted sum.
+        dtype = np.result_type(y.dtype, float)
+        bins = np.arange(len(y), dtype=dtype) - center
+        return y.dot(bins**moment) / y.sum(dtype=dtype)
 
     def get_centroid(y):
         """
@@ -1203,7 +1209,9 @@ def fft_aggregated(x, param):
         :return: the centroid of distribution y (aka distribution mean, first moment)
         :return type: float
         """
-        return get_moment(y, 1)
+        # Retain small offsets from the peak for narrow high-frequency spectra.
+        peak = np.argmax(y)
+        return peak + get_moment(y, 1, peak)
 
     def get_variance(y):
         """
@@ -1212,7 +1220,7 @@ def fft_aggregated(x, param):
         :return: the variance of distribution y
         :return type: float
         """
-        return get_moment(y, 2) - get_centroid(y) ** 2
+        return get_moment(y, 2, get_centroid(y))
 
     def get_skew(y):
         """
@@ -1230,10 +1238,7 @@ def fft_aggregated(x, param):
         # the skew blows up as variance --> 0, hence return nan when variance is smaller than a resolution of 0.5:
         if var < 0.5:
             return np.nan
-        centroid = get_centroid(y)
-        return (get_moment(y, 3) - 3 * centroid * var - centroid**3) / get_variance(
-            y
-        ) ** (1.5)
+        return get_moment(y, 3, get_centroid(y)) / var**1.5
 
     def get_kurtosis(y):
         """
@@ -1251,13 +1256,7 @@ def fft_aggregated(x, param):
         # the kurtosis blows up as variance --> 0, hence return nan when variance is smaller than a resolution of 0.5:
         if var < 0.5:
             return np.nan
-        centroid = get_centroid(y)
-        return (
-            get_moment(y, 4)
-            - 4 * centroid * get_moment(y, 3)
-            + 6 * get_moment(y, 2) * centroid**2
-            - 3 * centroid**4
-        ) / get_variance(y) ** 2
+        return get_moment(y, 4, get_centroid(y)) / var**2
 
     calculation = {
         "centroid": get_centroid,
