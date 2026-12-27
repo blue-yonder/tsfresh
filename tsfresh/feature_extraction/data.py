@@ -81,7 +81,12 @@ class PartitionedTsData(Iterable[Timeseries], Sized, TsData):
     """
 
     def __init__(self, df, column_id):
-        self.df_id_type = df[column_id].dtype
+        if isinstance(df, dict):
+            # Casting to one kind's dtype can truncate IDs or drop other categories.
+            id_types = {frame[column_id].dtype for frame in df.values()}
+            self.df_id_type = id_types.pop() if len(id_types) == 1 else None
+        else:
+            self.df_id_type = df[column_id].dtype
 
     def pivot(self, results):
         """
@@ -113,8 +118,9 @@ class PartitionedTsData(Iterable[Timeseries], Sized, TsData):
         # Results may arrive in any order, so order the columns by feature name.
         return_df = pd.DataFrame(dict(sorted(return_df_dict.items())), dtype=float)
 
-        # copy the type of the index
-        return_df.index = return_df.index.astype(self.df_id_type)
+        # Restore the input dtype only when all kinds share it.
+        if self.df_id_type is not None:
+            return_df.index = return_df.index.astype(self.df_id_type)
 
         # Sort by index to be backward compatible
         return_df = return_df.sort_index()
@@ -328,7 +334,7 @@ class TsDictAdapter(PartitionedTsData):
                 key: df.groupby(column_id, observed=True) for key, df in ts_dict.items()
             }
 
-        super().__init__(df, column_id)
+        super().__init__(ts_dict, column_id)
 
     def __iter__(self):
         for kind, grouped_df in self.grouped_dict.items():
