@@ -207,6 +207,30 @@ class ExtractionTestCase(DataTestCase):
             sorted(df["id"].unique().tolist()),
         )
 
+    def test_timewise_trend_with_repeated_timestamps(self):
+        df = pd.DataFrame(
+            {"id": [1, 1, 2, 2, 2], "value": [2, 3, 0, 0, 2]},
+            index=pd.to_datetime(
+                [
+                    "2025-01-01 00:00",
+                    "2025-01-01 00:00",
+                    "2025-01-01 01:00",
+                    "2025-01-01 01:00",
+                    "2025-01-01 03:00",
+                ]
+            ),
+        )
+        features = extract_features(
+            df,
+            default_fc_parameters={"linear_trend_timewise": [{"attr": "slope"}]},
+            column_id="id",
+            column_value="value",
+            n_jobs=self.n_jobs,
+        )
+        slopes = features['value__linear_trend_timewise__attr_"slope"']
+        self.assertTrue(np.isnan(slopes.loc[1]))
+        self.assertAlmostEqual(slopes.loc[2], 1.0)
+
     def test_extract_features_custom_function(self):
         df = self.create_test_data_sample()
 
