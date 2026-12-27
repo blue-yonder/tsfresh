@@ -1017,6 +1017,27 @@ class FeatureCalculationTestCase(TestCase):
         self.assertCountEqual(list(res.index), expected_index)
         self.assertIsNaN(res['attr_"real"__coeff_10'])
 
+    def test_fft_aggregated_high_frequency(self):
+        # A tone at bin 2k plus a second tone at bin k with 2**-24 of its
+        # amplitude. The two-point spectrum has known standardized moments.
+        k = 4096
+        r = 2.0**-24
+        x = np.tile([1 + 2 * r, -1, 1 - 2 * r, -1], k)
+        param = [
+            {"aggtype": name} for name in ("centroid", "variance", "skew", "kurtosis")
+        ]
+        expected = [
+            k * (2 + r) / (1 + r),
+            k**2 * r / (1 + r) ** 2,
+            (r - 1) / np.sqrt(r),
+            1 / r - 1 + r,
+        ]
+
+        for dtype in (np.float32, np.float64):
+            with self.subTest(dtype=dtype):
+                values = [v for _, v in fft_aggregated(x.astype(dtype), param)]
+                np.testing.assert_allclose(values, expected, rtol=1e-11)
+
     def test_fft_aggregated(self):
         param = [
             {"aggtype": "centroid"},
