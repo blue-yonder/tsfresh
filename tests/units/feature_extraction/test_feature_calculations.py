@@ -1956,6 +1956,18 @@ class FeatureCalculationTestCase(TestCase):
         with self.assertRaises(AssertionError):
             energy_ratio_by_chunks(x=x, param=param)
 
+    def test_linear_trend_timewise_with_insufficient_timestamps(self):
+        param = [{"attr": "slope"}, {"attr": "intercept"}]
+        for times in [pd.DatetimeIndex([]), pd.DatetimeIndex(["2025-01-01"])]:
+            with self.subTest(times=times):
+                series = pd.Series(np.arange(len(times), dtype=float), index=times)
+                result = linear_trend_timewise(series, param)
+                self.assertEqual(
+                    [key for key, _ in result], ['attr_"slope"', 'attr_"intercept"']
+                )
+                for _, value in result:
+                    self.assertIsNaN(value)
+
     def test_linear_trend_timewise_hours(self):
         """Test linear_trend_timewise function with hour intervals."""
         x = pd.Series(

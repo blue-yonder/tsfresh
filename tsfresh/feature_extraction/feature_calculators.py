@@ -2306,10 +2306,9 @@ def energy_ratio_by_chunks(x, param):
 @set_property("index_type", pd.DatetimeIndex)
 def linear_trend_timewise(x, param):
     """
-    Calculate a linear least-squares regression for the values of the time series versus the sequence from 0 to
-    length of the time series minus one.
-    This feature uses the index of the time series to fit the model, which must be of a datetime
-    dtype.
+    Calculate a linear least-squares regression against elapsed time in hours.
+    The time series must have a datetime index. With fewer than two distinct
+    timestamps, the regression is undefined and the requested attributes are NaN.
     The parameters control which of the characteristics are returned.
 
     Possible extracted attributes are "pvalue", "rvalue", "intercept", "slope", "stderr", see the documentation of
@@ -2323,6 +2322,8 @@ def linear_trend_timewise(x, param):
     :return type: List[Tuple[str, float]]
     """
     ix = x.index
+    if len(ix) < 2 or (ix == ix[0]).all():
+        return [(f'attr_"{config["attr"]}"', np.nan) for config in param]
 
     # Get differences between each timestamp and the first timestamp in seconds.
     # Then convert to hours and reshape for linear regression
