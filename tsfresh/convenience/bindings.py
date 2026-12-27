@@ -27,6 +27,11 @@ def _feature_extraction_on_chunk_helper(
     elif default_fc_parameters is None and kind_to_fc_parameters is not None:
         default_fc_parameters = {}
 
+    if kind_to_fc_parameters is not None:
+        kind_to_fc_parameters = {
+            str(kind): parameters for kind, parameters in kind_to_fc_parameters.items()
+        }
+
     if column_sort is not None:
         df = df.sort_values(column_sort)
 

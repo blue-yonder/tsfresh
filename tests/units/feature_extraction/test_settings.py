@@ -199,6 +199,39 @@ class TestSettingsObject(TestCase):
         )
         assert X.shape == (1, 2 * len(MinimalFCParameters()))
 
+    def test_settings_for_integer_kinds_apply_in_every_format(self):
+        wide = pd.DataFrame({"id": [1, 1, 2, 2], 0: [1, 2, 3, 4], 1: [5, 6, 7, 8]})
+        long = wide.melt(id_vars="id", var_name="kind", value_name="value")
+        per_kind = {
+            kind: group[["id", "value"]] for kind, group in long.groupby("kind")
+        }
+        settings = MinimalFCParameters()
+
+        for data, columns in [
+            (wide, {}),
+            (long, {"column_kind": "kind", "column_value": "value"}),
+            (per_kind, {"column_value": "value"}),
+        ]:
+            features = extract_features(
+                data,
+                column_id="id",
+                default_fc_parameters=settings,
+                n_jobs=0,
+                **columns,
+            )
+            for kind_to_fc_parameters in [
+                from_columns(features),
+                {0: settings, 1: settings},
+            ]:
+                X = extract_features(
+                    data,
+                    column_id="id",
+                    kind_to_fc_parameters=kind_to_fc_parameters,
+                    n_jobs=0,
+                    **columns,
+                )
+                pd.testing.assert_frame_equal(X, features)
+
 
 class TestEfficientFCParameters(TestCase):
     """
