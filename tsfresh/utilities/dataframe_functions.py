@@ -308,6 +308,7 @@ def _roll_out_time_series(
     column_sort,
     column_id,
     grouper=None,
+    offsets=None,
 ):
     """
     Internal helper function for roll_time_series.
@@ -319,6 +320,9 @@ def _roll_out_time_series(
     `rolling_direction`).
     The rolling happens for each `id` and `kind` separately.
     Extracted data smaller than `min_timeshift` + 1 are removed.
+
+    The values of `timeshift` fit the longest time series. For positive rolling with steps larger than 1, `offsets`
+    moves the windows of the other time series back, so that the steps are counted from the last time step of each id.
 
     Implementation note:
     Even though negative rolling direction means, we let the window shift in negative direction over the data,
@@ -349,9 +353,13 @@ def _roll_out_time_series(
         if rolling_direction > 0:
             # For positive rolling, the right side of the window moves with `timeshift`
             shift_until = timeshift
+            if offsets is not None:
+                shift_until -= offsets[x.name if len(grouper) > 1 else (x.name,)]
             shift_from = max(shift_until - max_timeshift - 1, 0)
 
-            df_temp = x.iloc[shift_from:shift_until] if shift_until <= len(x) else None
+            df_temp = (
+                x.iloc[shift_from:shift_until] if 0 < shift_until <= len(x) else None
+            )
         else:
             # For negative rolling, the left side of the window moves with `timeshift`
             shift_from = max(timeshift - 1, 0)
@@ -371,6 +379,8 @@ def _roll_out_time_series(
             timeshift_value = df_temp[column_sort].iloc[-1]
         elif column_sort and rolling_direction < 0:
             timeshift_value = df_temp[column_sort].iloc[0]
+        elif rolling_direction > 0:
+            timeshift_value = shift_until - 1
         else:
             timeshift_value = timeshift - 1
         # and now create new ones ids out of the old ones
@@ -416,6 +426,7 @@ def roll_time_series(
        The time series named `([id=]4,[timeshift=]5)` with `max_timeshift` of 3 would then include the data
        of the times 5, 6 and 7.
        The absolute value defines how much time to shift at each step.
+       For positive values, the steps are counted back from the last time point of each id.
      * It is possible to shift time series of different lengths, but:
      * We assume that the time series are uniformly sampled
      * For more information, please see :ref:`forecasting-label`.
@@ -481,33 +492,88 @@ def roll_time_series(
     if min_timeshift < 0:
         raise ValueError("min_timeshift needs to be positive or zero!")
 
+    kwargs = {
+        "column_id": column_id,
+        "column_sort": column_sort,
+        "rolling_direction": rolling_direction,
+        "max_timeshift": max_timeshift,
+        "min_timeshift": min_timeshift,
+        "chunksize": chunksize,
+        "n_jobs": n_jobs,
+        "show_warnings": show_warnings,
+        "disable_progressbar": disable_progressbar,
+        "distributor": distributor,
+    }
+
     if isinstance(df_or_dict, dict):
         if column_kind is not None:
             raise ValueError(
                 "You passed in a dictionary and gave a column name for the kind. Both are not possible."
             )
 
-        return {
-            key: roll_time_series(
-                df_or_dict=df_or_dict[key],
-                column_id=column_id,
-                column_sort=column_sort,
-                column_kind=column_kind,
-                rolling_direction=rolling_direction,
-                max_timeshift=max_timeshift,
-                min_timeshift=min_timeshift,
-                chunksize=chunksize,
-                n_jobs=n_jobs,
-                show_warnings=show_warnings,
-                disable_progressbar=disable_progressbar,
-                distributor=distributor,
+        if rolling_direction > 1:
+            # The windows of an id need to end at the same time in all kinds
+            kwargs["later_steps"] = _count_later_steps(
+                df_or_dict.values(), column_id, column_sort
             )
-            for key in df_or_dict
-        }
+
+        return {key: _roll_data_frame(df, **kwargs) for key, df in df_or_dict.items()}
 
     # Now we know that this is a pandas data frame
-    df = df_or_dict
+    return _roll_data_frame(df_or_dict, column_kind=column_kind, **kwargs)
 
+
+def _count_later_steps(dfs, column_id, column_sort, column_kind=None):
+    """
+    Internal helper function for roll_time_series.
+    Count how many later time steps an id has, for each of its time steps. The kinds of an id can start or end at
+    different times, so the time steps of all kinds are combined. Without `column_sort`, the row number is the time.
+
+    :return: the number of later time steps for each (id, time)
+    :rtype: dict
+    """
+    grouper = [column_id] if column_kind is None else [column_kind, column_id]
+    steps = [
+        pd.DataFrame(
+            {
+                "id": df[column_id],
+                "time": (
+                    df[column_sort] if column_sort else df.groupby(grouper).cumcount()
+                ),
+            }
+        )
+        for df in dfs
+        # wrong data frames raise an error later
+        if column_id in df and (column_sort is None or column_sort in df)
+    ]
+    if not steps:
+        return {}
+    steps = pd.concat(steps).drop_duplicates().sort_values("time")
+    later_steps = steps.groupby("id").cumcount(ascending=False)
+    return dict(zip(zip(steps["id"], steps["time"]), later_steps))
+
+
+def _roll_data_frame(
+    df,
+    column_id,
+    column_sort,
+    rolling_direction,
+    max_timeshift,
+    min_timeshift,
+    chunksize,
+    n_jobs,
+    show_warnings,
+    disable_progressbar,
+    distributor,
+    column_kind=None,
+    later_steps=None,
+):
+    """
+    Internal helper function for roll_time_series, which rolls a single data frame.
+
+    A dictionary is rolled one data frame at a time. `later_steps` (see _count_later_steps) then contains the time
+    steps of all data frames, to keep their windows aligned. See roll_time_series for the other parameters.
+    """
     if len(df) <= 1:
         raise ValueError(
             "Your time series container has zero or one rows!. Can not perform rolling."
@@ -566,8 +632,20 @@ def roll_time_series(
 
     max_timeshift = max_timeshift or prediction_steps
 
+    offsets = None
     if rolling_direction > 0:
         range_of_shifts = list(reversed(range(prediction_steps, 0, -rolling_amount)))
+        if rolling_amount > 1:
+            if later_steps is None:
+                later_steps = _count_later_steps(
+                    [df], column_id, column_sort, column_kind
+                )
+            offsets = {}
+            for _, x in grouped_data:
+                last_time = x[column_sort].iloc[-1] if column_sort else len(x) - 1
+                length = len(x) + later_steps[x[column_id].iloc[-1], last_time]
+                group_name = tuple(x[column].iloc[-1] for column in grouper)
+                offsets[group_name] = int((prediction_steps - length) % rolling_amount)
     else:
         range_of_shifts = range(1, prediction_steps + 1, rolling_amount)
 
@@ -595,6 +673,7 @@ def roll_time_series(
         "column_sort": column_sort,
         "column_id": column_id,
         "grouper": grouper,
+        "offsets": offsets,
     }
 
     shifted_chunks = distributor.map_reduce(
@@ -607,6 +686,10 @@ def roll_time_series(
     distributor.close()
 
     df_shift = pd.concat(shifted_chunks, ignore_index=True)
+
+    if df_shift.empty:
+        # A kind that is much shorter than the others can have no window at all
+        return df.iloc[:0].assign(id=pd.Series(dtype=object))
 
     return df_shift.sort_values(by=["id", column_sort or "sort"])
 

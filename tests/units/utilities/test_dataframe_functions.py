@@ -649,6 +649,91 @@ class RollingTestCase(TestCase):
         self.assertListEqual(list(df["a"].values), correct_values_a)
         self.assertListEqual(list(df["b"].values), correct_values_b)
 
+    def test_rolling_with_larger_shift_and_different_lengths(self):
+        """The windows of an id must not depend on the length of the other ids."""
+
+        def get_windows(df, **kwargs):
+            df_rolled = dataframe_functions.roll_time_series(
+                df.copy(),
+                column_id="id",
+                rolling_direction=3,
+                max_timeshift=3,
+                n_jobs=0,
+                **kwargs,
+            )
+            return {x_id: list(window["a"]) for x_id, window in df_rolled.groupby("id")}
+
+        long_class = pd.DataFrame({"id": 1, "time": range(9), "a": range(9)})
+        short_class = pd.DataFrame({"id": 2, "time": range(7), "a": range(7)})
+        df_full = pd.concat([long_class, short_class], ignore_index=True)
+
+        expected_short = {(2, 0): [0], (2, 3): [0, 1, 2, 3], (2, 6): [3, 4, 5, 6]}
+        expected = {
+            (1, 2): [0, 1, 2],
+            (1, 5): [2, 3, 4, 5],
+            (1, 8): [5, 6, 7, 8],
+            **expected_short,
+        }
+
+        for column_sort in ["time", None]:
+            self.assertDictEqual(
+                get_windows(short_class, column_sort=column_sort), expected_short
+            )
+            self.assertDictEqual(
+                get_windows(df_full, column_sort=column_sort), expected
+            )
+
+    def test_rolling_with_larger_shift_and_different_kinds(self):
+        """The windows of an id must end at the same times in all kinds."""
+        time_ranges = {
+            ("x", 1): range(9),
+            ("y", 1): range(4, 9),  # starts later
+            ("x", 2): range(7),
+            ("y", 2): range(5),  # ends earlier
+            ("x", 3): range(9),
+            ("y", 3): range(2),  # too short for a window
+        }
+        df_stacked = pd.concat(
+            [
+                pd.DataFrame({"kind": kind, "id": x_id, "time": time, "value": 1.0})
+                for (kind, x_id), time in time_ranges.items()
+            ],
+            ignore_index=True,
+        )
+        expected = {
+            "x": {(1, 2), (1, 5), (1, 8), (2, 0), (2, 3), (2, 6)}
+            | {(3, 2), (3, 5), (3, 8)},
+            "y": {(1, 5), (1, 8), (2, 0), (2, 3)},
+        }
+        kwargs = {
+            "column_id": "id",
+            "column_sort": "time",
+            "rolling_direction": 3,
+            "n_jobs": 0,
+        }
+
+        df_rolled = dataframe_functions.roll_time_series(
+            df_stacked, column_kind="kind", **kwargs
+        )
+        df_dict = {
+            kind: df.drop(columns="kind") for kind, df in df_stacked.groupby("kind")
+        }
+        dict_rolled = dataframe_functions.roll_time_series(df_dict, **kwargs)
+
+        for kind in ["x", "y"]:
+            self.assertSetEqual(
+                set(df_rolled[df_rolled["kind"] == kind]["id"]), expected[kind]
+            )
+            self.assertSetEqual(set(dict_rolled[kind]["id"]), expected[kind])
+
+        # no window at all for one of the kinds
+        df_dict = {kind: df[df["id"] == 3] for kind, df in df_dict.items()}
+        dict_rolled = dataframe_functions.roll_time_series(df_dict, **kwargs)
+        self.assertEqual(len(dict_rolled["y"]), 0)
+        self.assertSetEqual(
+            set(dict_rolled["y"].columns), set(dict_rolled["x"].columns)
+        )
+
     def test_stacked_rolling(self):
         first_class = pd.DataFrame(
             {"a": [1, 2, 3, 4], "b": [5, 6, 7, 8], "time": range(4)}
