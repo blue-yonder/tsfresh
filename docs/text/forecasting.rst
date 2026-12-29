@@ -240,3 +240,4 @@ In the example below, negative rolling gives window ``(1,3)`` the observations a
 
 Choosing a non-default `max_timeshift` or `min_timeshift` would make the extracted sub-time-series smaller or even remove them completely (e.g. with `min_timeshift = 1` the ``(1,1)`` (i.e. ``id=1,timeshift=1``) of the positive rolling case would disappear).
 Using a ``rolling_direction`` with a larger absolute value (e.g. -2 or 2) will skip some of the windows (in this case, every second).
+With a positive ``rolling_direction``, the steps are counted back from the last time step of each id, so the newest data is always included.
