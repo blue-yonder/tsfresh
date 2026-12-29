@@ -234,18 +234,17 @@ def _into_subchunks(x, subchunk_length, every_n=1):
 
     with the settings subchunk_length = 3 and every_n = 2
     """
-    len_x = len(x)
-
     assert subchunk_length > 1
     assert every_n > 0
 
-    # how often can we shift a window of size subchunk_length over the input?
-    num_shifts = (len_x - subchunk_length) // every_n + 1
-    shift_starts = every_n * np.arange(num_shifts)
-    indices = np.arange(subchunk_length)
+    x = np.asarray(x)
+    if len(x) < subchunk_length:
+        return np.empty((0, subchunk_length, *x.shape[1:]), dtype=x.dtype)
 
-    indexer = np.expand_dims(indices, axis=0) + np.expand_dims(shift_starts, axis=1)
-    return np.asarray(x)[indexer]
+    # The entropy features only read the windows. Avoid materializing both
+    # an index matrix and a copy of every overlapping slice.
+    windows = np.lib.stride_tricks.sliding_window_view(x, subchunk_length, axis=0)
+    return np.moveaxis(windows[::every_n], -1, 1)
 
 
 def set_property(key, value):

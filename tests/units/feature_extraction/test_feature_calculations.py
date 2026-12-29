@@ -175,6 +175,19 @@ class FeatureCalculationTestCase(TestCase):
             _into_subchunks(range(5), 3), np.array([[0, 1, 2], [1, 2, 3], [2, 3, 4]])
         )
 
+    def test_subchunks_are_views_for_strided_input(self):
+        x = np.arange(20)[::-2]
+        windows = _into_subchunks(x, 4, 3)
+        np.testing.assert_array_equal(windows, [x[:4], x[3:7], x[6:10]])
+        self.assertTrue(np.shares_memory(windows, x))
+        self.assertFalse(windows.flags.writeable)
+
+    def test_subchunks_shorter_than_window(self):
+        x = np.array([1, 2], dtype=np.int16)
+        windows = _into_subchunks(x, 3, 2)
+        self.assertEqual(windows.shape, (0, 3))
+        self.assertEqual(windows.dtype, x.dtype)
+
     def test_variance_larger_than_standard_deviation(self):
         self.assertFalseOnAllArrayTypes(
             variance_larger_than_standard_deviation, [-1, -1, 1, 1, 1]
