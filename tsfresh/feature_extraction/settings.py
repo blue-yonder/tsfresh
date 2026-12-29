@@ -74,6 +74,13 @@ def from_columns(columns, columns_to_ignore=None):
 
         config = get_config_from_string(parts)
         if config:
+            # The ADF calculator quotes autolag in the feature name even when
+            # it is None. Restore the original value without renaming columns.
+            if (
+                feature_name == "augmented_dickey_fuller"
+                and config.get("autolag") == "None"
+            ):
+                config["autolag"] = None
             if feature_name in kind_to_fc_parameters[kind]:
                 kind_to_fc_parameters[kind][feature_name].append(config)
             else:

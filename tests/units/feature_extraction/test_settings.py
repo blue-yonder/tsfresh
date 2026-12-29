@@ -122,6 +122,30 @@ class TestSettingsObject(TestCase):
         )
         assert_frame_equal(X_org.sort_index(), X_new.sort_index())
 
+    def test_from_columns_preserves_adf_autolag_none(self):
+        values = np.random.default_rng(42).normal(size=64)
+        data = pd.DataFrame({"id": 1, "value": values})
+        name = "augmented_dickey_fuller"
+        params = [
+            {"attr": attr, "autolag": autolag}
+            for autolag in (None, "AIC")
+            for attr in ("teststat", "pvalue", "usedlag")
+        ]
+        original = extract_features(
+            data, column_id="id", default_fc_parameters={name: params}, n_jobs=0
+        )
+        self.assertIn(
+            'value__augmented_dickey_fuller__attr_"pvalue"__autolag_"None"', original
+        )
+        self.assertTrue(np.isfinite(original.to_numpy()).all())
+
+        settings = from_columns(original.columns)
+        repeated = extract_features(
+            data, column_id="id", kind_to_fc_parameters=settings, n_jobs=0
+        )
+        assert_frame_equal(original, repeated)
+        self.assertCountEqual(settings["value"][name], params)
+
     def test_from_columns_ignores_columns(self):
 
         tsn = "TEST_TIME_SERIES"
