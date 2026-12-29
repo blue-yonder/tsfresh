@@ -188,6 +188,7 @@ class FeatureSelector(BaseEstimator, TransformerMixin):
             relevance_table.relevant
         ].feature.tolist()
 
+        relevance_table = relevance_table.reindex(X.columns)
         if self.multiclass:
             p_values_table = relevance_table.filter(regex="^p_value_*", axis=1)
             if self.multiclass_p_values == "all":

@@ -7,6 +7,7 @@ from unittest import TestCase
 
 import numpy as np
 import pandas as pd
+from sklearn.feature_selection import SelectFromModel
 from sklearn.model_selection import StratifiedKFold, cross_val_score
 from sklearn.pipeline import make_pipeline
 from sklearn.tree import DecisionTreeClassifier
@@ -138,6 +139,15 @@ class FeatureSelectorTestCase(TestCase):
             pipeline, X, y, cv=StratifiedKFold(3), n_jobs=1, error_score="raise"
         )
         np.testing.assert_array_equal(scores, np.ones(3))
+
+    def test_feature_importance_follows_input_order(self):
+        y = pd.Series([0, 0, 1, 1] * 25)
+        X = pd.DataFrame({"noise": [0, 1] * 50, "signal": y})
+        model = SelectFromModel(FeatureSelector(n_jobs=0)).fit(X, y)
+
+        np.testing.assert_array_equal(model.get_support(), [False, True])
+        self.assertEqual(model.estimator_.features, ["noise", "signal"])
+        np.testing.assert_allclose(model.estimator_.p_values, [1, 0], atol=1e-12)
 
     def test_feature_importance(self):
         selector = FeatureSelector()
