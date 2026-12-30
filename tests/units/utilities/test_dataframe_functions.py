@@ -1082,6 +1082,25 @@ class CheckForNanTestCase(TestCase):
 
 
 class ImputeTestCase(TestCase):
+    def test_impute_nullable_numeric_columns(self):
+        df = pd.DataFrame(
+            {
+                "count": pd.array([1, pd.NA, 3, 5, 7], dtype="Int64"),
+                "value": pd.array([2, pd.NA, np.inf, -np.inf, 6], dtype="Float64"),
+            }
+        )
+        result = dataframe_functions.impute(df)
+        self.assertIs(result, df)
+        assert_frame_equal(
+            df,
+            pd.DataFrame(
+                {
+                    "count": [1.0, 4.0, 3.0, 5.0, 7.0],
+                    "value": [2.0, 4.0, 6.0, 2.0, 6.0],
+                }
+            ),
+        )
+
     def test_impute_converts_columns_to_float64_in_place(self):
         for name in ("impute", "impute_dataframe_zero", "impute_dataframe_range"):
             with self.subTest(function=name):

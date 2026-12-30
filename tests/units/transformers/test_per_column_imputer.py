@@ -26,6 +26,26 @@ class PerColumnImputerTestCase(TestCase):
 
         self.assertRaises(NotFittedError, imputer.transform, X)
 
+    def test_fit_nullable_columns(self):
+        train = pd.DataFrame(
+            {
+                "count": pd.array([1, pd.NA, 5], dtype="Int64"),
+                "value": pd.array([pd.NA, pd.NA, pd.NA], dtype="Float64"),
+            }
+        )
+        original = train.copy()
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            imputer = PerColumnImputer().fit(train)
+        self.assertTrue(any("Filling with zeros" in str(w.message) for w in caught))
+        pdt.assert_frame_equal(train, original)
+
+        data = pd.DataFrame({"count": [np.nan, np.inf], "value": [np.nan, -np.inf]})
+        pdt.assert_frame_equal(
+            imputer.transform(data),
+            pd.DataFrame({"count": [3.0, 5.0], "value": [0.0, 0.0]}),
+        )
+
     def test_only_nans_and_infs(self):
         imputer = PerColumnImputer()
 
