@@ -196,6 +196,10 @@ def get_range_values_per_column(df):
     :rtype: (dict, dict, dict)
     """
     data = df.values
+    # Nullable numeric columns can produce an object array containing pd.NA,
+    # which np.isfinite cannot handle.
+    if data.dtype == object and all(dtype.kind in "biuf" for dtype in df.dtypes):
+        data = df.to_numpy(dtype=np.float64, na_value=np.nan)
     masked = np.ma.masked_invalid(data)
     columns = df.columns
 
