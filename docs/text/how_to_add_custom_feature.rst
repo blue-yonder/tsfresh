@@ -49,28 +49,26 @@ You can write a simple feature calculator that returns exactly one feature, with
         result = f(x)
         return result
 
-or with parameters:
+For a feature with parameters, pass them after the time series. This example
+counts observations outside a closed interval:
 
 .. code:: python
 
-    @set_property("fctype", "simple"")
-    def your_feature_calculator(x, p1, p2, ...):
+    from tsfresh.feature_extraction.feature_calculators import set_property
+
+
+    @set_property("fctype", "simple")
+    def count_outside_range(x, lower, upper):
         """
-        Description of your feature
+        Count values strictly below lower or above upper.
 
         :param x: the time series to calculate the feature of
-        :type x: pandas.Series
-        :param p1: description of your parameter p1
-        :type p1: type of your parameter p1
-        :param p2: description of your parameter p2
-        :type p2: type of your parameter p2
-        ...
-        :return: the value of this feature
-        :return type: bool, int or float
+        :param lower: lower bound of the interval
+        :param upper: upper bound of the interval
+        :return: the number of observations outside the interval
+        :rtype: int
         """
-        # Calculation of feature as float, int or bool
-        f = f(x)
-        return f
+        return int(((x < lower) | (x > upper)).sum())
 
 
 2. combiner features
@@ -144,8 +142,10 @@ parameters you want to use (as dictionaries).
 
 .. code:: python
 
+    from tsfresh.feature_extraction.settings import ComprehensiveFCParameters
+
     settings = ComprehensiveFCParameters()
-    settings[f] = [{"n": 1}, {"n": 2}]
+    settings[count_outside_range] = [{"lower": 0, "upper": 2}, {"lower": -1, "upper": 3}]
 
 After that, make sure you pass your newly created settings in the call to ``extract_features``.
 
@@ -161,10 +161,7 @@ feature (as a name) with safe default parameters to the ``name_to_param`` dictio
 .. code:: python
 
     name_to_param.update({
-        # here are the existing settings
-        ...
-        # Now the settings of your feature calculator
-        "your_feature_calculator" = [{"p1": x, "p2": y, ...} for x,y in ...],
+        "count_outside_range": [{"lower": 0, "upper": 2}, {"lower": -1, "upper": 3}],
     })
 
 Make sure, that the different feature extraction settings
