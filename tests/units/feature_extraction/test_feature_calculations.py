@@ -2193,6 +2193,25 @@ class FeatureCalculationTestCase(TestCase):
                     benford_correlation(values), benford_correlation([9, 1, 1, 4])
                 )
 
+    def test_query_similarity_count_with_different_series_lengths(self):
+        """A series shorter than the query has no candidate windows."""
+        query = np.array([1.0, 2.0, 4.0, 8.0])
+        frame = pd.DataFrame(
+            {"id": [0] * 3 + [1] * 4, "signal": np.r_[query[:3], query]}
+        )
+        for normalize in (True, False):
+            with self.subTest(normalize=normalize):
+                params = [{"query": query, "normalize": normalize, "threshold": 1e-6}]
+                result = extract_features(
+                    frame,
+                    column_id="id",
+                    n_jobs=0,
+                    disable_progressbar=True,
+                    default_fc_parameters={"query_similarity_count": params},
+                )
+                self.assertEqual(result.loc[0].item(), 0)
+                self.assertEqual(result.loc[1].item(), 1)
+
     def test_query_similarity_count(self):
         np.random.seed(42)
         query = np.random.uniform(size=10)

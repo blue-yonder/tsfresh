@@ -2527,8 +2527,9 @@ def query_similarity_count(x, param):
     :param param: contains dictionaries
                   {"query": Q, "threshold": thr, "normalize": norm}
                   with `Q` (numpy.ndarray), the query subsequence to compare the
-                  time series against. If `Q` is omitted then a value of zero
-                  is returned. Additionally, `thr` (float), the maximum
+                  time series against. Queries with fewer than three values
+                  return `np.nan`. A valid query longer than the time series
+                  has zero matches. Additionally, `thr` (float), the maximum
                   z-normalized Euclidean distance threshold for which to
                   increment the query similarity count. If `thr` is omitted
                   then a default threshold of `thr=0.0` is used, which
@@ -2550,6 +2551,9 @@ def query_similarity_count(x, param):
         Q = np.asarray(Q).astype(float)
         count = np.nan
         if Q is not None and Q.size >= 3:
+            if Q.ndim == T.ndim == 1 and Q.size > T.size:
+                res[key] = 0
+                continue
             if normalize:
                 distance_profile = stumpy.core.mass(Q, T)
             else:
