@@ -1956,6 +1956,21 @@ class FeatureCalculationTestCase(TestCase):
         with self.assertRaises(AssertionError):
             energy_ratio_by_chunks(x=x, param=param)
 
+    def test_energy_ratio_by_chunks_scale(self):
+        param = [{"num_segments": 2, "segment_focus": i} for i in range(2)]
+        for dtype, scale in (
+            (np.float64, 1e200),
+            (np.float64, 1e-200),
+            (np.float32, 1e20),
+            (np.float32, 1e-30),
+        ):
+            with self.subTest(dtype=dtype, scale=scale):
+                x = np.array([scale, -2 * scale, 2 * scale], dtype=dtype)
+                original = x.copy()
+                result = energy_ratio_by_chunks(x, param)
+                np.testing.assert_allclose([v for _, v in result], [5 / 9, 4 / 9])
+                np.testing.assert_array_equal(x, original)
+
     def test_linear_trend_timewise_hours(self):
         """Test linear_trend_timewise function with hour intervals."""
         x = pd.Series(
