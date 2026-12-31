@@ -2277,6 +2277,13 @@ def energy_ratio_by_chunks(x, param):
     :return type: List[Tuple[str, float]]
     """
     x = _promote_integer_input(x)
+    # A common scale cancels from this ratio. Normalize before squaring
+    # so large or tiny finite samples do not erase the energy distribution.
+    values = np.asarray(x)
+    if values.dtype.kind == "f" and values.size:
+        scale = np.max(np.abs(values))
+        if 0 < scale < np.inf:
+            x = np.divide(values, scale, dtype=np.result_type(values.dtype, np.float64))
     res_data = []
     res_index = []
     full_series_energy = np.sum(x**2)
