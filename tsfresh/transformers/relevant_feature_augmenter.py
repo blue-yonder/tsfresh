@@ -306,8 +306,8 @@ class RelevantFeatureAugmenter(BaseEstimator, TransformerMixin):
         After the fit step, it is known which features are relevant, Only extract those from the time series handed in
         with the function :func:`~set_timeseries_container`.
 
-        If filter_only_tsfresh_features is False, also delete the irrelevant,
-        already present features in the data frame.
+        If filter_only_tsfresh_features is False, also filter the existing features
+        and impute those retained using the training medians, minima and maxima.
 
         :param X: the data sample to add the relevant (and delete the irrelevant) features to.
         :type X: pandas.DataFrame or numpy.array
@@ -371,7 +371,14 @@ class RelevantFeatureAugmenter(BaseEstimator, TransformerMixin):
                 :, self.feature_selector.relevant_features + X.columns.tolist()
             ]
         else:
-            return X_augmented.copy().loc[:, self.feature_selector.relevant_features]
+            selected = X_augmented.loc[
+                :, self.feature_selector.relevant_features
+            ].copy()
+            # Leave gaps from missing time series in the left join unchanged.
+            manual = selected.columns.intersection(X.columns)
+            if len(manual):
+                selected[manual] = impute_function(selected[manual].copy())
+            return selected
 
     def fit_transform(self, X, y):
         """
