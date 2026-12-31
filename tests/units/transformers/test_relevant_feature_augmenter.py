@@ -202,6 +202,38 @@ class RelevantFeatureAugmenterTestCase(DataTestCase):
         self.assertEqual(len(fit_transformed_X.columns), 4)
 
 
+def test_transform_imputes_selected_manual_features_with_training_values():
+    X = pd.DataFrame({"manual": np.arange(80.0), "constant": 1.0})
+    X.loc[[0, 1, 79], "manual"] = [np.nan, -np.inf, np.inf]
+    y = pd.Series([0] * 40 + [1] * 40)
+    augmenter = RelevantFeatureAugmenter(
+        column_id="id",
+        column_kind="kind",
+        column_value="value",
+        timeseries_container=pd.DataFrame(
+            {"id": range(84), "kind": ["a"] * 83 + ["b"], "value": np.arange(84.0)}
+        ),
+        default_fc_parameters={"mean": None},
+        filter_only_tsfresh_features=False,
+        n_jobs=0,
+    )
+
+    training = augmenter.fit_transform(X, y)
+    pd.testing.assert_frame_equal(augmenter.fit(X, y).transform(X), training)
+
+    held_out = pd.DataFrame(
+        {"manual": [np.nan, -np.inf, np.inf, 900.0], "extra": np.nan},
+        index=range(80, 84),
+    )
+    expected = pd.DataFrame(
+        {"manual": [40.0, 2.0, 78.0, 900.0], "a__mean": [80.0, 81.0, 82.0, np.nan]},
+        index=held_out.index,
+    )
+    pd.testing.assert_frame_equal(
+        augmenter.transform(held_out), expected, check_like=True
+    )
+
+
 def test_relevant_augmentor_cross_validated():
     """
     Validates that the RelevantFeatureAugmenter can be cloned in pipelines, see issue 537
