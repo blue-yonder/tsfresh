@@ -1028,6 +1028,21 @@ def percentage_of_reoccurring_datapoints_to_all_datapoints(x):
     return reoccuring_values / x.size
 
 
+def _sum_reoccurring(x, *, count_duplicates):
+    unique, counts = np.unique(x, return_counts=True)
+    counts[counts < 2] = 0
+    if not count_duplicates:
+        counts[counts > 1] = 1
+
+    if unique.dtype.kind in "iu" and unique.size:
+        # Bound the sum before multiplying. Mixed int64 and uint64 arithmetic
+        # uses float64, which cannot represent every integer above 2**53.
+        largest = max(abs(int(unique[0])), abs(int(unique[-1])))
+        if largest * int(counts.sum()) > 2**53:
+            unique = unique.astype(object)
+    return np.sum(counts * unique)
+
+
 @set_property("fctype", "simple")
 def sum_of_reoccurring_values(x):
     """
@@ -1050,10 +1065,7 @@ def sum_of_reoccurring_values(x):
     :return: the value of this feature
     :return type: float
     """
-    unique, counts = np.unique(x, return_counts=True)
-    counts[counts < 2] = 0
-    counts[counts > 1] = 1
-    return np.sum(counts * unique)
+    return _sum_reoccurring(x, count_duplicates=False)
 
 
 @set_property("fctype", "simple")
@@ -1076,9 +1088,7 @@ def sum_of_reoccurring_data_points(x):
     :return: the value of this feature
     :return type: float
     """
-    unique, counts = np.unique(x, return_counts=True)
-    counts[counts < 2] = 0
-    return np.sum(counts * unique)
+    return _sum_reoccurring(x, count_duplicates=True)
 
 
 @set_property("fctype", "simple")
