@@ -54,6 +54,14 @@ class PerColumnImputer(BaseEstimator, TransformerMixin):
         self.col_to_PINF_repl_preset = col_to_PINF_repl_preset
         self.col_to_NAN_repl_preset = col_to_NAN_repl_preset
 
+    def __sklearn_is_fitted__(self):
+        """Report the replacement dictionaries used by transform to scikit-learn."""
+        return (
+            self._col_to_NINF_repl is not None
+            and self._col_to_PINF_repl is not None
+            and self._col_to_NAN_repl is not None
+        )
+
     def fit(self, X, y=None):
         """
         Compute the min, max and median for all columns in the DataFrame. For more information,
@@ -118,11 +126,7 @@ class PerColumnImputer(BaseEstimator, TransformerMixin):
         if not isinstance(X, pd.DataFrame):
             X = pd.DataFrame(X)
 
-        if (
-            self._col_to_NINF_repl is None
-            or self._col_to_PINF_repl is None
-            or self._col_to_NAN_repl is None
-        ):
+        if not self.__sklearn_is_fitted__():
             raise NotFittedError("PerColumnImputer is not fitted")
 
         X = impute_dataframe_range(

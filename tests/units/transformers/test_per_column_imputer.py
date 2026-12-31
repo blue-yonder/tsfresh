@@ -10,7 +10,10 @@ import numpy as np
 import numpy.testing as npt
 import pandas as pd
 import pandas.testing as pdt
+from sklearn.base import clone
 from sklearn.exceptions import NotFittedError
+from sklearn.pipeline import Pipeline
+from sklearn.utils.validation import check_is_fitted
 
 from tsfresh.transformers.per_column_imputer import PerColumnImputer
 
@@ -25,6 +28,46 @@ class PerColumnImputerTestCase(TestCase):
         X = pd.DataFrame()
 
         self.assertRaises(NotFittedError, imputer.transform, X)
+
+    def test_pipeline_fitted_state(self):
+        data = np.array([[-np.inf], [np.inf], [np.nan], [1.0], [3.0]])
+        expected = np.array([[1.0], [3.0], [2.0], [1.0], [3.0]])
+
+        for X in (pd.DataFrame(data, columns=["a"]), data):
+            with self.subTest(input_type=type(X).__name__):
+                pipeline = Pipeline([("imputer", PerColumnImputer())])
+                with self.assertRaises(NotFittedError):
+                    check_is_fitted(pipeline.named_steps["imputer"])
+                with self.assertRaises(NotFittedError):
+                    pipeline.transform(X.copy())
+
+                pipeline.fit(X.copy())
+                check_is_fitted(pipeline.named_steps["imputer"])
+                result = pipeline.transform(X.copy())
+                self.assertTrue(np.isfinite(result.to_numpy()).all())
+                npt.assert_array_equal(result.to_numpy(), expected)
+
+                cloned = clone(pipeline)
+                with self.assertRaises(NotFittedError):
+                    check_is_fitted(cloned.named_steps["imputer"])
+                with self.assertRaises(NotFittedError):
+                    cloned.transform(X.copy())
+
+    def test_failed_fit_is_not_fitted(self):
+        X = pd.DataFrame({"a": [1.0]})
+        for preset in (
+            "col_to_NINF_repl_preset",
+            "col_to_PINF_repl_preset",
+            "col_to_NAN_repl_preset",
+        ):
+            with self.subTest(preset=preset):
+                imputer = PerColumnImputer(**{preset: {"missing": 0}})
+                with self.assertRaises(ValueError):
+                    imputer.fit(X)
+                with self.assertRaises(NotFittedError):
+                    check_is_fitted(imputer)
+                with self.assertRaises(NotFittedError):
+                    imputer.transform(X.copy())
 
     def test_only_nans_and_infs(self):
         imputer = PerColumnImputer()
