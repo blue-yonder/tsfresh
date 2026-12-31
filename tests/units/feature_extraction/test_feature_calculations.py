@@ -1910,6 +1910,21 @@ class FeatureCalculationTestCase(TestCase):
         self.assertAlmostEqual(res['attr_"intercept"__chunk_len_3__f_agg_"median"'], -3)
         self.assertAlmostEqual(res['attr_"slope"__chunk_len_3__f_agg_"median"'], 0)
 
+    def test_energy_ratio_selected_chunks(self):
+        # The first two of three uneven chunks contain an extra observation.
+        # Selecting more chunks than observations leaves empty trailing ones.
+        x = pd.Series([1.0, 2.0, 3.0, 4.0, 5.0], index=[50, 40, 30, 20, 10])
+        requests = [(3, 2), (7, 5), (3, 0), (7, 4), (3, 1), (3, 2)]
+        param = [{"num_segments": n, "segment_focus": i} for n, i in requests]
+        result = energy_ratio_by_chunks(x, param)
+        self.assertEqual(
+            [key for key, value in result],
+            [f"num_segments_{n}__segment_focus_{i}" for n, i in requests],
+        )
+        np.testing.assert_allclose(
+            [value for key, value in result], np.array([25, 0, 5, 25, 25, 25]) / 55
+        )
+
     def test_energy_ratio_by_chunks(self):
         x = pd.Series(range(90), index=range(90))
         param = [{"num_segments": 6, "segment_focus": i} for i in range(6)]

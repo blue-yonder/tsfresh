@@ -19,6 +19,7 @@ alphabetically ascending.
 
 import functools
 import itertools
+import operator
 import warnings
 from builtins import range
 from collections import defaultdict
@@ -2282,18 +2283,21 @@ def energy_ratio_by_chunks(x, param):
     full_series_energy = np.sum(x**2)
 
     for parameter_combination in param:
-        num_segments = parameter_combination["num_segments"]
-        segment_focus = parameter_combination["segment_focus"]
+        num_segments = operator.index(parameter_combination["num_segments"])
+        segment_focus = operator.index(parameter_combination["segment_focus"])
         assert 0 <= segment_focus < num_segments
         assert num_segments > 0
 
         if full_series_energy == 0:
             res_data.append(np.nan)
         else:
-            res_data.append(
-                np.sum(np.array_split(x, num_segments)[segment_focus] ** 2.0)
-                / full_series_energy
-            )
+            # Match array_split without constructing every other segment.
+            # The first remainder segments each contain one extra sample.
+            size, remainder = divmod(len(x), num_segments)
+            start = segment_focus * size + min(segment_focus, remainder)
+            stop = start + size + (segment_focus < remainder)
+            chunk = x.iloc[start:stop] if isinstance(x, pd.Series) else x[start:stop]
+            res_data.append(np.sum(chunk**2.0) / full_series_energy)
 
         res_index.append(f"num_segments_{num_segments}__segment_focus_{segment_focus}")
 
