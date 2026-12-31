@@ -943,6 +943,29 @@ class FeatureCalculationTestCase(TestCase):
         )
         self.assertAlmostEqualOnAllArrayTypes(sum_of_reoccurring_data_points, [], 0)
 
+    def test_sum_of_reoccurring_large_integers(self):
+        for dtype, values, distinct_sum, point_sum in [
+            (np.int64, [2**62, 2**62, 2**62 + 1, 2**62 + 1], 2**63 + 1, 2**64 + 2),
+            (np.uint64, [2**63 + 1, 2**63 + 1, 1], 2**63 + 1, 2**64 + 2),
+            (np.int64, [-(2**63), -(2**63), 7], -(2**63), -(2**64)),
+            (
+                np.uint64,
+                [2**52, 2**52, 2**52, 2**52 + 1, 2**52 + 1],
+                2**53 + 1,
+                5 * 2**52 + 2,
+            ),
+        ]:
+            x = np.array(values, dtype=dtype)
+            for series in (x, pd.Series(x)):
+                for calculator, expected in (
+                    (sum_of_reoccurring_values, distinct_sum),
+                    (sum_of_reoccurring_data_points, point_sum),
+                ):
+                    with self.subTest(
+                        calculator=calculator, values=values, type=type(series)
+                    ):
+                        self.assertEqual(int(calculator(series)), expected)
+
     def test_uniqueness_factor(self):
         self.assertAlmostEqualOnAllArrayTypes(
             ratio_value_number_to_time_series_length, [1, 1, 2, 3, 4], 0.8
