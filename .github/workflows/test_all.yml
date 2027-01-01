@@ -10,12 +10,12 @@ jobs:
     name: Test
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         fetch-depth: 0
 
     - name: Set up uv and Python 3.13
-      uses: astral-sh/setup-uv@v9.0.0
+      uses: astral-sh/setup-uv@v10.4.2
       with:
         python-version: "3.13"
         enable-cache: true
@@ -34,7 +34,7 @@ jobs:
         uv run --locked pytest --junitxml=junit/test-results.xml --cov-report=xml tests
 
     - name: Upload pytest test results
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: pytest-results
         path: junit/test-results.xml
