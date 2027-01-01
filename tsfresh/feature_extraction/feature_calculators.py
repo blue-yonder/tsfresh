@@ -1714,6 +1714,9 @@ def binned_entropy(x, max_bins):
     if not isinstance(x, (np.ndarray, pd.Series)):
         x = np.asarray(x)
 
+    if x.size == 0:
+        return np.nan
+
     # nan makes no sense here
     if np.isnan(x).any():
         return np.nan
@@ -1849,8 +1852,16 @@ def fourier_entropy(x, bins):
     """
     max_length_per_segment = 256
     x = np.asarray(x)
+    if x.size == 0:
+        return np.nan
     _, pxx = welch(x, nperseg=min(len(x), max_length_per_segment))
-    return binned_entropy(pxx / np.max(pxx), bins)
+    max_pxx = np.max(pxx)
+    if max_pxx == 0:
+        # A constant series has no spectral power after detrending, so
+        # its spectral entropy is zero (as for binned_entropy of a
+        # constant series) rather than NaN from dividing by zero.
+        return 0.0
+    return binned_entropy(pxx / max_pxx, bins)
 
 
 @set_property("fctype", "simple")
