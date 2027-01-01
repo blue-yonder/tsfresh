@@ -599,6 +599,12 @@ class FeatureCalculationTestCase(TestCase):
             fourier_entropy, [-1, np.nan, 5, 1, -4.5, 1, 5, 7, -3.4, 6], bins=10
         )
 
+        # Constant series have no spectral power after detrending, so
+        # their spectral entropy is zero rather than NaN.
+        self.assertAlmostEqualOnAllArrayTypes(fourier_entropy, [1] * 20, 0, bins=3)
+        self.assertAlmostEqualOnAllArrayTypes(fourier_entropy, [0] * 20, 0, bins=3)
+        self.assertIsNanOnAllArrayTypes(fourier_entropy, [], bins=3)
+
     def test_permutation_entropy(self):
         self.assertAlmostEqualOnAllArrayTypes(
             permutation_entropy,
@@ -1330,6 +1336,7 @@ class FeatureCalculationTestCase(TestCase):
 
     def test_binned_entropy(self):
         self.assertAlmostEqualOnAllArrayTypes(binned_entropy, [10] * 100, 0, 10)
+        self.assertIsNanOnAllArrayTypes(binned_entropy, [], 10)
         self.assertAlmostEqualOnAllArrayTypes(
             binned_entropy,
             [10] * 10 + [1],
