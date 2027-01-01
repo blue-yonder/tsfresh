@@ -103,6 +103,21 @@ class TestSettingsObject(TestCase):
             [{"value": np.inf}, {"value": -np.inf}, {"value": np.nan}],
         )
 
+    def test_from_columns_keeps_underscores_in_quoted_parameters(self):
+        """Both parameter names and their quoted values can contain underscores."""
+        params = {
+            "agg_linear_trend": [
+                {"attr": "intercept_stderr", "chunk_len": 2, "f_agg": "mean"}
+            ]
+        }
+        features = extract_features(
+            pd.DataFrame({"sensor": [0, 1, 4, 9, 16, 25], "id": [1] * 6}),
+            default_fc_parameters=params,
+            column_id="id",
+            n_jobs=0,
+        )
+        self.assertEqual(from_columns(features.columns), {"sensor": params})
+
     def test_from_column_correct_for_comprehensive_fc_parameters(self):
         fset = ComprehensiveFCParameters()
         X_org = extract_features(
