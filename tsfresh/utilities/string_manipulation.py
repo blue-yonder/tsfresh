@@ -26,12 +26,17 @@ def get_config_from_string(parts):
     if not relevant_parts:
         return
 
-    config_kwargs = [s.rsplit("_", 1)[0] for s in relevant_parts]
-    config_values = [s.rsplit("_", 1)[1] for s in relevant_parts]
-
     dict_if_configs = {}
 
-    for key, value in zip(config_kwargs, config_values):
+    for part in relevant_parts:
+        # A quoted value can itself contain underscores, as in attr_"intercept_stderr".
+        if part.endswith(('"', "'")):
+            separator = part.index("_" + part[-1])
+        else:
+            separator = part.rindex("_")
+        key = part[:separator]
+        value = part[separator + 1 :]
+
         if value.lower() == "nan":
             dict_if_configs[key] = np.nan
         elif value.lower() == "-inf":
